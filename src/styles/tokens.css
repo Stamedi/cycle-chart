@@ -1,0 +1,43 @@
+/* Design tokens: Light direction (Cycle Chart — mobile design directions) */
+:root {
+  /* surfaces and text */
+  --bg: #FBF8FA;
+  --card: #FFFFFF;
+  --ink: #2A1630;
+  --mut: #6B5870;
+  --faint: #B9AAB4;
+  --line: #EADFE6;
+  --soft: #F4ECF1;
+  --track: #D8CBD4;
+  --future: #F0E8EE;
+
+  /* brand and meaning */
+  --acc: #C2185B;
+  --per: #C62828;
+  --per-light: #E57373;
+  --per-bg: #FDE3E3;
+  --fert: #F06292;
+  --fert-mid: #F48FB1;
+  --fertL: #FCE4EF;
+  --blue: #1565C0;
+  --blueBg: #EAF2FC;
+  --blueInk: #1A4F8F;
+
+  /* log categories */
+  --c-fluid: #4FB3BF;
+  --c-ex: #2E7D5B;
+  --c-cervix: #5C7CBF;
+  --c-sym: #D9822B;
+  --c-sticky: #E0B83C;
+  --c-creamy: #7FA7E0;
+
+  /* shape */
+  --r-card: 24px;
+  --r-tile: 18px;
+  --r-ctl: 16px;
+  --sh: 0 1px 3px rgba(42, 22, 48, .06);
+
+  /* type */
+  --font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-disp: "Space Grotesk", Inter, sans-serif;
+}

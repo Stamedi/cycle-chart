@@ -1,0 +1,194 @@
+// Everything a tap can do. Buttons carry data-act="<name>" and data-arg.
+import { today } from '../logic/dates.js';
+import { defaultState, SYMPTOM_COLORS } from '../data/schema.js';
+import { parseBackup, summarize, exportFile } from '../data/backup.js';
+import { ctx, U, E, A, cycleIndexFor, edit, setField, save, saveUI } from './ctx.js';
+import { $, getPath } from './util.js';
+import { ask, toast } from './dialogs.js';
+import { render, go } from './render.js';
+
+function lastTemp() {
+  const ds = Object.keys(ctx.S.days).filter((d) => d <= U.sel && ctx.S.days[d].temp != null).sort();
+  return ds.length ? ctx.S.days[ds[ds.length - 1]].temp : 36.5;
+}
+const newId = () => 's' + Date.now().toString(36);
+
+export const ACT = {
+  start() {
+    const v = $('firstDay').value;
+    if (!v) return;
+    ctx.S.cycles = [v];
+    save();
+    U.sel = today();
+    render();
+  },
+  tab: (v) => go(v),
+  sel(v) { U.sel = v; render(); },
+  open(v) { U.sheet = v; U.exNew = false; U.exDirty = false; render(); },
+  close() {
+    if (U.sheet === 'ex' && U.exDirty) return ACT.exAdd(null, null, true);
+    U.sheet = null;
+    render();
+  },
+
+  /* temperature */
+  tstep(v) {
+    const e = E(U.sel);
+    const t = Math.round(((e.temp != null ? e.temp : lastTemp()) + +v * 0.05) * 100) / 100;
+    edit((day) => { day.temp = t; if (!day.time) day.time = ctx.S.settings.defaultTime; });
+    render();
+  },
+
+  /* generic fields */
+  toggle(v) {
+    const e = E(U.sel);
+    if (v === 'peak' && !e.peak) {
+      // only one peak day per cycle
+      const k = cycleIndexFor(U.sel);
+      if (k >= 0) A(k).days.forEach((d) => { if (d.e.peak && d.date !== U.sel) edit((day) => { delete day.peak; }, d.date); });
+    }
+    setField(v, !e[v]);
+    render();
+  },
+  pick(v, t) {
+    const path = t.dataset.f, val = t.dataset.num ? Number(v) : v;
+    const cur = getPath(E(U.sel), path);
+    setField(path, cur != null && String(cur) === String(val) ? '' : val);
+    render();
+  },
+  newcycle() {
+    const d = U.sel, i = ctx.S.cycles.indexOf(d);
+    if (i >= 0) {
+      if (ctx.S.cycles.length === 1) return toast('Keep at least one cycle start');
+      ctx.S.cycles.splice(i, 1);
+    } else { ctx.S.cycles.push(d); ctx.S.cycles.sort(); }
+    save();
+    render();
+  },
+
+  /* intimacy */
+  sexyn(v) { edit((day) => { if (v === '1') { if (!(day.intimacy || []).length) day.intimacy = [{ type: 'unprotected' }]; } else delete day.intimacy; }); render(); },
+  itype(v) { edit((day) => { const x = (day.intimacy || [])[0] || {}; x.type = v; day.intimacy = [x, ...(day.intimacy || []).slice(1)]; }); render(); },
+
+  /* exercise */
+  exType(v) { U.ex.activity = v; U.exDirty = true; render(); },
+  exMin(v) { U.ex.minutes = Math.max(5, Math.min(300, U.ex.minutes + +v)); U.exDirty = true; render(); },
+  exInt(v) { U.ex.intensity = v; U.exDirty = true; render(); },
+  exNew() { U.exNew = true; render(); setTimeout(() => { const i = $('newAct'); if (i) i.focus(); }, 50); },
+  exNewAdd() {
+    const v = ($('newAct') || {}).value?.trim();
+    if (!v) return;
+    if (!ctx.S.settings.activities.includes(v)) ctx.S.settings.activities.push(v);
+    U.ex.activity = v; U.exNew = false; U.exDirty = true;
+    save();
+    render();
+  },
+  exAdd(v, t, closing) {
+    const x = { activity: U.ex.activity, minutes: U.ex.minutes, intensity: U.ex.intensity };
+    edit((day) => { day.exercise = [...(day.exercise || []), x]; });
+    toast(x.activity + ' saved');
+    U.exDirty = false;
+    if (closing) U.sheet = null;
+    render();
+  },
+  exDel(v) { edit((day) => { day.exercise = (day.exercise || []).filter((_, i) => i !== +v); }); render(); },
+
+  /* symptoms */
+  msym(v) { edit((day) => { const s = { ...(day.symptoms || {}) }; if (v in s) delete s[v]; else s[v] = {}; day.symptoms = s; }); render(); },
+  sev(v, t) {
+    const id = t.dataset.f;
+    edit((day) => { const s = { ...(day.symptoms || {}) }; const cur = s[id] || {}; s[id] = cur.level === v ? {} : { ...cur, level: v }; day.symptoms = s; });
+    render();
+  },
+  symAdd() {
+    const v = ($('newSymS') || {}).value?.trim();
+    if (!v) return;
+    const list = ctx.S.settings.symptoms, id = newId();
+    list.push({ id, label: v, color: SYMPTOM_COLORS[list.length % SYMPTOM_COLORS.length], hidden: false });
+    edit((day) => { day.symptoms = { ...(day.symptoms || {}), [id]: {} }; });
+    render();
+  },
+
+  /* notes */
+  tag(v) { edit((day) => { const a = [...(day.noteTags || [])], i = a.indexOf(v); i >= 0 ? a.splice(i, 1) : a.push(v); day.noteTags = a; }); render(); },
+
+  /* chart */
+  cnav(v) { U.ci += +v; U.csel = null; render(); },
+  cmode(v) { U.cmode = v; saveUI(); render(); },
+  csel(v) { U.csel = v; render(); },
+  cedit() { U.sel = U.csel > today() ? today() : U.csel; go('today'); },
+  pday(v) { if (v > today()) return toast('That day is still ahead'); U.sel = v; U.rot = false; go('today'); },
+  pzoom(v) { U.col = Math.max(18, Math.min(44, U.col + +v * 6)); saveUI(); render(); },
+  rot(v) { U.rot = v === '1'; U.rotAuto = false; render(); },
+
+  /* calendar */
+  calz(v) {
+    if (v === 'chart') {
+      const k = cycleIndexFor(U.cs);
+      U.sel = U.cs > today() ? today() : U.cs;
+      U.cmode = 'paper';
+      saveUI();
+      go('chart');
+      if (k >= 0) { U.ci = k; render(); }
+      return;
+    }
+    U.cz = v;
+    saveUI();
+    if (v === 'year') U.cy = +U.cs.slice(0, 4);
+    if (v === 'month') U.cm = U.cs.slice(0, 7);
+    render();
+  },
+  calnav(v) {
+    if (U.cz === 'year') U.cy += +v;
+    else if (U.cz === 'month') { const [y, m] = U.cm.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + +v, 1)); U.cm = d.toISOString().slice(0, 7); }
+    else { const d = new Date(Date.parse(U.cs) + 7 * +v * 864e5); U.cs = d.toISOString().slice(0, 10); }
+    render();
+  },
+  caltoday() { U.cs = today(); U.cy = +U.cs.slice(0, 4); U.cm = U.cs.slice(0, 7); render(); },
+  calmonth(v) { U.cm = v; U.cz = 'month'; saveUI(); render(); },
+  calsel(v) { U.cs = v; render(); },
+  editday(v) { U.sel = v; go('today'); },
+
+  /* settings */
+  rmSym(v) {
+    ask('Remove this symptom row? Days already logged keep their data.', 'Remove').then((ok) => {
+      if (ok) { ctx.S.settings.symptoms = ctx.S.settings.symptoms.filter((s) => s.id !== v); save(); render(); }
+    });
+  },
+  addSym() {
+    const v = $('newSym').value.trim();
+    if (!v) return;
+    const list = ctx.S.settings.symptoms;
+    list.push({ id: newId(), label: v, color: SYMPTOM_COLORS[list.length % SYMPTOM_COLORS.length], hidden: false });
+    save();
+    render();
+  },
+  rmAct(v) { ctx.S.settings.activities = ctx.S.settings.activities.filter((x) => x !== v); save(); render(); },
+  addAct() {
+    const v = $('newAct2').value.trim();
+    if (v && !ctx.S.settings.activities.includes(v)) { ctx.S.settings.activities.push(v); save(); render(); }
+  },
+  async exp() {
+    const r = await exportFile(ctx.S, today());
+    if (r === 'shared' || r === 'downloaded') { ctx.S.settings.lastBackupAt = new Date().toISOString(); save(); render(); toast('Backup exported'); }
+  },
+  wipe() {
+    ask('Delete ALL chart data on this phone? This cannot be undone.', 'Delete').then((ok) => {
+      if (ok) { ctx.S = defaultState(); save(); U.tab = 'today'; U.sel = today(); render(); }
+    });
+  },
+};
+
+/** Import a backup chosen in Settings. */
+export function importFile(file) {
+  const r = new FileReader();
+  r.onload = () => {
+    let s;
+    try { s = parseBackup(r.result); } catch { return toast('Not a valid backup file'); }
+    const m = summarize(s);
+    ask(`This backup has ${m.cycles} cycle${m.cycles === 1 ? '' : 's'} and ${m.days} logged day${m.days === 1 ? '' : 's'}${m.from ? ` (${m.from} to ${m.to})` : ''}.\n\nReplace all current data with it?`, 'Replace').then((ok) => {
+      if (ok) { ctx.S = s; save(); U.ci = null; toast('Backup restored'); render(); }
+    });
+  };
+  r.readAsText(file);
+}

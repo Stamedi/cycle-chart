@@ -1,3 +1,6 @@
 .DS_Store
 *.json.bak
 cycle-chart-backup-*.json
+node_modules/
+dist/
+dev-dist/
