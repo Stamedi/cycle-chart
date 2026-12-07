@@ -14,6 +14,7 @@ import { ctx, U, E, setField, save } from './ui/ctx.js';
 import { ACT, importFile } from './ui/actions.js';
 import { render } from './ui/render.js';
 import { toast } from './ui/dialogs.js';
+import { zoomStep, pinchDir, swipeDir } from './ui/gestures.js';
 
 /* ---------- events ---------- */
 document.addEventListener('click', (ev) => {
@@ -77,14 +78,49 @@ document.addEventListener('keydown', (ev) => {
   panel.addEventListener('touchcancel', () => { dy = 0; end(); });
 }
 
+/* Calendar: pinch between Year / Month / Week / Chart, swipe for next / previous */
+{
+  const main = document.getElementById('main');
+  const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  let pinch = null, swipe = null;
+  main.addEventListener('touchstart', (ev) => {
+    if (U.tab !== 'cal') return;
+    if (ev.touches.length === 2) { pinch = { d0: dist(ev.touches), d: dist(ev.touches) }; swipe = null; }
+    else if (ev.touches.length === 1 && U.cz !== 'chart' && !ev.target.closest('.pscroll')) {
+      const t = ev.touches[0];
+      swipe = { x: t.clientX, y: t.clientY, t: Date.now() };
+    }
+  }, { passive: true });
+  main.addEventListener('touchmove', (ev) => {
+    if (!pinch || ev.touches.length !== 2) return;
+    ev.preventDefault(); // keep the page itself from zooming
+    pinch.d = dist(ev.touches);
+  }, { passive: false });
+  main.addEventListener('touchend', (ev) => {
+    if (pinch && ev.touches.length < 2) {
+      const dir = pinchDir(pinch.d0, pinch.d);
+      pinch = null;
+      if (dir) { const z = zoomStep(U.cz, dir); if (z !== U.cz) ACT.calz(z); }
+      return;
+    }
+    if (swipe && ev.changedTouches.length) {
+      const t = ev.changedTouches[0], dir = swipeDir(t.clientX - swipe.x, t.clientY - swipe.y, Date.now() - swipe.t);
+      swipe = null;
+      if (dir) ACT.calnav(String(dir));
+    }
+  });
+  // Safari's own pinch-to-zoom gesture
+  document.addEventListener('gesturestart', (ev) => { if (U.tab === 'cal') ev.preventDefault(); });
+}
+
 /* landscape: open the paper chart full-screen when the phone is turned */
 const landscape = () => innerWidth > innerHeight && innerHeight < 520;
 let rz;
 addEventListener('resize', () => {
   clearTimeout(rz);
   rz = setTimeout(() => {
-    if (U.tab === 'chart' && !U.sheet && ctx.S.cycles.length) {
-      if (landscape() && !U.rot) { U.rot = true; U.rotAuto = true; }
+    if ((U.tab === 'chart' || U.tab === 'cal') && !U.sheet && ctx.S.cycles.length) {
+      if (landscape() && !U.rot) { ACT.rot('1'); U.rotAuto = true; return; }
       else if (!landscape() && U.rot && U.rotAuto) { U.rot = false; U.rotAuto = false; }
     }
     render();

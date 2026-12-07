@@ -1,9 +1,33 @@
 import { today, add, diff, dow, fmt, nice, short, monthName, daysIn, monday } from '../../logic/dates.js';
 import { LBL } from '../../data/schema.js';
-import { ctx, U, E, cycleIndexFor, cdOf, symLabel, symptomsOf, hadSex, realPeriod, anyPeriod } from '../ctx.js';
+import { ctx, U, E, A, cycleIndexFor, cdOf, symLabel, symptomsOf, hadSex, unprotected, realPeriod, anyPeriod, tagLabel } from '../ctx.js';
+import { FLC } from '../components/curve.js';
 import { esc } from '../util.js';
 import { svgI, IC } from '../icons.js';
 import { onboarding } from './today.js';
+import { paperCard } from './chart.js';
+
+const PER_OP = { spotting: 0.35, light: 0.55, medium: 0.8, heavy: 1 };
+const HEART = 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z';
+
+/** True when the day's temp is a high temp (on or after the shift, not disturbed). */
+function isHigh(x, e) {
+  const k = cycleIndexFor(x);
+  if (k < 0 || e.temp == null || e.tempDisturbed) return false;
+  const a = A(k);
+  return !!a.shift && diff(a.start, x) >= a.shift.first;
+}
+
+/** Small markers for a day: period, fluid, exercise, symptom, intercourse. */
+function marks(e) {
+  const m = [];
+  if (anyPeriod(e.period)) m.push(`<i class="mk" style="background:#C62828;opacity:${PER_OP[e.period] ?? 1}"></i>`);
+  if (e.fluid && FLC[e.fluid]) m.push(`<i class="mk sq" style="background:${FLC[e.fluid]}"></i>`);
+  if ((e.exercise || []).length) m.push('<i class="mk" style="background:#2E7D5B"></i>');
+  if (symptomsOf(e).length) m.push('<i class="mk" style="background:#D9822B"></i>');
+  if (hadSex(e)) m.push(`<svg width="9" height="9" viewBox="0 0 24 24" aria-hidden="true"><path d="${HEART}" fill="none" stroke="${unprotected(e) ? '#C2185B' : '#A99AA5'}" stroke-width="2.4" stroke-linejoin="round"/></svg>`);
+  return m.join('');
+}
 
 function dayColor(x, T0) {
   if (x > T0) return '#F5F0F3';
@@ -28,16 +52,24 @@ export function vCal() {
     title = monthName(U.cm);
     const ks = [...new Set([U.cm + '-01', U.cm + '-' + daysIn(U.cm)].map(cycleIndexFor).filter((k) => k >= 0))];
     sub = ks.length ? 'Cycle ' + ks.map((k) => k + 1).join(' → ') : 'No cycle charted';
-  } else {
+  } else if (z === 'week') {
     const m = monday(U.cs), c = cdOf(m);
     title = 'Week of ' + short(m);
     sub = c ? 'Cycle ' + (cycleIndexFor(m) + 1) + ' · CD ' + c + '–' + (c + 6) : '';
+  } else {
+    if (U.ci == null || U.ci < 0 || U.ci >= S.cycles.length) U.ci = Math.max(0, cycleIndexFor(U.cs));
+    const a = A(U.ci);
+    title = `Cycle ${U.ci + 1} chart`;
+    sub = `${short(a.start)} – ${short(a.next ? add(a.next, -1) : T0)} · paper view`;
   }
-  let h = `<div class="hdr"><div><h1 class="disp" style="font-size:24px">${title}</h1><div class="sub">${sub}</div></div>
+  sub += (sub ? ' · ' : '') + 'pinch to zoom';
+  let h = `<div class="hdr calhdr"><div style="min-width:0"><h1 class="disp">${title}</h1><div class="sub">${sub}</div></div>
     <div class="row"><button class="round sm" data-act="calnav" data-arg="-1" aria-label="Previous">${svgI(IC.left, '#2A1630', 20)}</button><button class="round sm" data-act="calnav" data-arg="1" aria-label="Next">${svgI(IC.right, '#2A1630', 20)}</button><button class="chipbtn" data-act="caltoday">Today</button></div></div>
     <div class="seg" role="tablist" aria-label="Zoom level">${[['year', 'Year'], ['month', 'Month'], ['week', 'Week'], ['chart', 'Chart']].map(([v, l]) => `<button class="${z === v ? 'on' : ''}" data-act="calz" data-arg="${v}">${l}</button>`).join('')}</div>`;
 
-  if (z === 'year') {
+  if (z === 'chart') {
+    h += paperCard(A(U.ci), Math.min(innerWidth, 560) - 32);
+  } else if (z === 'year') {
     h += `<div class="ygrid">${[...Array(12)].map((_, m) => {
       const ym = U.cy + '-' + String(m + 1).padStart(2, '0'), off = (dow(ym + '-01') + 6) % 7, dn = daysIn(ym);
       let g = '';
@@ -55,12 +87,13 @@ export function vCal() {
     for (let i = 0; i < off; i++) g += '<div class="mc out"></div>';
     for (let dd = 1; dd <= dn; dd++) {
       const x = U.cm + '-' + String(dd).padStart(2, '0'), e = E(x), c = cdOf(x);
-      const cls = [x > T0 ? 'fut' : realPeriod(e.period) ? 'per' : e.fertile ? 'fer' : '', x === T0 ? 'today' : '', x === U.cs ? 'on' : ''].join(' ');
-      const dots = [e.fluid === 'eggwhite' && '#4FB3BF', (e.exercise || []).length && '#2E7D5B', symptomsOf(e).length && '#D9822B', hadSex(e) && '#C2185B'].filter(Boolean);
-      g += `<button class="mc ${cls}" data-act="calsel" data-arg="${x}" aria-label="${nice(x)}${c ? ', cycle day ' + c : ''}"><span class="n">${dd}</span><span class="cd ${e.peak ? 'pk' : ''}">${e.peak ? 'PK' : c ? 'CD' + c : ''}</span><span class="t">${e.temp != null ? e.temp.toFixed(2) : ''}</span><span class="dots">${dots.map((col) => `<i style="background:${col}"></i>`).join('')}</span></button>`;
+      const cls = [x > T0 ? 'fut' : realPeriod(e.period) ? 'per' : e.fertile ? 'fer' : '', x === T0 ? 'today' : '', x === U.cs ? 'on' : '', e.peak ? 'pkd' : ''].join(' ');
+      g += `<button class="mc ${cls}" data-act="calsel" data-arg="${x}" aria-label="${nice(x)}${c ? ', cycle day ' + c : ''}${e.peak ? ', peak day' : ''}">
+        <span class="top"><span class="n">${dd}</span><span class="cd ${e.peak ? 'pk' : ''}">${e.peak ? 'PK' : c ? 'CD' + c : ''}</span></span>
+        <span class="t ${isHigh(x, e) ? 'hi' : ''}">${e.temp != null ? e.temp.toFixed(2) : ''}</span><span class="dots">${marks(e)}</span></button>`;
     }
     h += `<div class="mgrid">${g}</div>
-    <div class="legend"><span><span class="sw" style="background:#FDE3E3"></span>Period</span><span><span class="sw" style="background:var(--fertL)"></span>Fertile (your marks)</span><span><span class="sw" style="background:#4FB3BF;border-radius:5px"></span>Eggwhite</span><span><span class="sw" style="background:#2E7D5B;border-radius:5px"></span>Exercise</span><span><span class="sw" style="background:#D9822B;border-radius:5px"></span>Symptom</span><span><span class="sw" style="background:#C2185B;border-radius:5px"></span>Sex</span></div>`;
+    <div class="legend"><span><span class="sw" style="background:#FBE3E3"></span>Period</span><span><span class="sw" style="background:var(--fertL)"></span>Fertile (your marks)</span><span><span class="sw" style="background:#4FB3BF"></span>Eggwhite</span><span><span class="sw" style="background:#2E7D5B;border-radius:5px"></span>Exercise</span><span><span class="sw" style="background:#D9822B;border-radius:5px"></span>Symptom</span><span style="color:var(--acc);font-weight:600">36.95 = high temp</span></div>`;
     if (U.cs.slice(0, 7) === U.cm) h += dayDetail(U.cs);
   } else if (z === 'week') {
     const m = monday(U.cs);
@@ -74,24 +107,29 @@ export function vCal() {
       (e.exercise || []).forEach((q) => bits.push(esc(q.activity)));
       symptomsOf(e).forEach((s) => bits.push(esc(symLabel(s))));
       return `<button class="wday" data-act="editday" data-arg="${x}" ${x > T0 ? 'disabled' : ''} style="${x === T0 ? 'box-shadow:inset 0 0 0 2px var(--ink)' : ''}"><span class="dt"><span>${fmt(x, { weekday: 'short' })}</span><b>${+x.slice(8)}</b></span>
-        <span class="info"><b>${e.temp != null ? e.temp.toFixed(2) + ' °C' : '–'}</b>${e.tempDisturbed ? ' (disturbed)' : ''}${c ? ' · CD ' + c : ''}<br>${bits.join(' · ') || (x > T0 ? '' : 'Nothing logged')}</span>${svgI(IC.right, '#B9AAB4', 18)}</button>`;
+        <span class="info"><b class="${isHigh(x, e) ? 'hi' : ''}">${e.temp != null ? e.temp.toFixed(2) + ' °C' : '–'}</b>${e.tempDisturbed ? ' (disturbed)' : ''}${c ? ' · CD ' + c : ''}<br>${bits.join(' · ') || (x > T0 ? '' : 'Nothing logged')}${marks(e) ? `<span class="dots" style="justify-content:flex-start;margin-top:4px">${marks(e)}</span>` : ''}</span>${svgI(IC.right, '#B9AAB4', 18)}</button>`;
     }).join('')}</div>`;
   }
   return h;
 }
 
 function dayDetail(x) {
-  const e = E(x), c = cdOf(x), T0 = today(), l = e.exercise || [];
-  const r = (k, v) => `<div class="drow"><span>${k}</span><span>${v}</span></div>`;
-  const cx = e.cervix || {};
-  return `<div class="card"><div class="between" style="margin-bottom:6px"><h2 class="sect">${nice(x)}${c ? ' · CD ' + c : ''}</h2>${e.peak ? '<span class="badge b-fert">Peak day</span>' : e.fertile ? '<span class="badge b-fert">Fertile</span>' : ''}</div>
-    ${r('Temp', e.temp != null ? e.temp.toFixed(2) + ' °C' + (e.tempDisturbed ? ' (disturbed)' : '') : '–')}
-    ${e.period ? r('Period', LBL.period[e.period]) : ''}
-    ${r('Fluid', e.fluid ? LBL.fluid[e.fluid] + (e.fluidStretch != null ? ' · ' + LBL.stretch[e.fluidStretch] : '') : '–')}
-    ${r('Sensation', e.sensation ? LBL.sensation[e.sensation] : '–')}
-    ${r('Cervix', [cx.firmness && LBL.firmness[cx.firmness], cx.height && LBL.height[cx.height], cx.opening && LBL.opening[cx.opening]].filter(Boolean).join(', ') || '–')}
-    ${r('Exercise', l.length ? l.map((q) => esc(q.activity) + (q.minutes ? ' ' + q.minutes + '′' : '')).join(', ') : '–')}
-    ${r('Symptoms', [...symptomsOf(e).map(symLabel), e.ovulatoryPain && 'Ovulatory pain'].filter(Boolean).map(esc).join(', ') || '–')}
-    ${e.notes ? `<p class="hint" style="margin:8px 0 0">“${esc(e.notes)}”</p>` : ''}
-    ${x <= T0 ? `<button class="btn block" style="margin-top:12px" data-act="editday" data-arg="${x}">Edit this day</button>` : ''}</div>`;
+  const e = E(x), c = cdOf(x), T0 = today(), l = e.exercise || [], cx = e.cervix || {};
+  const f = (k, v) => `<span><span class="k">${k}</span> <b>${v || '—'}</b></span>`;
+  const sex = (e.intimacy || []).map((q) => LBL.intimacy[q.type] || 'Yes').join(', ');
+  const tags = (e.noteTags || []).map(tagLabel).join(', ');
+  return `<div class="card daycard"><div class="between" style="align-items:baseline"><h2 class="disp" style="margin:0;font-size:20px">${nice(x)}${c ? ' · CD ' + c : ''}</h2>${e.peak ? '<span class="badge b-fert">Peak day</span>' : e.fertile ? '<span class="badge b-fert">Fertile</span>' : ''}</div>
+    <div class="dgrid">
+      ${f('Temp', e.temp != null ? e.temp.toFixed(2) + ' °C' + (e.tempDisturbed ? ' (disturbed)' : '') : '')}
+      ${f('Fluid', e.fluid ? LBL.fluid[e.fluid] + (e.fluidStretch != null ? ' · ' + LBL.stretch[e.fluidStretch] : '') : '')}
+      ${f('Sensation', e.sensation && LBL.sensation[e.sensation])}
+      ${f('Cervix', [cx.firmness && LBL.firmness[cx.firmness], cx.height && LBL.height[cx.height], cx.opening && LBL.opening[cx.opening]].filter(Boolean).join(', '))}
+      ${f('Exercise', l.map((q) => esc(q.activity) + (q.minutes ? ' ' + q.minutes + '′' : '')).join(', '))}
+      ${f('Symptoms', [...symptomsOf(e).map(symLabel), e.ovulatoryPain && 'Ovulatory pain'].filter(Boolean).map(esc).join(', '))}
+      ${anyPeriod(e.period) ? f('Period', LBL.period[e.period]) : ''}
+      ${sex ? f('Intercourse', sex) : ''}
+    </div>
+    ${tags ? `<div class="hint">${esc(tags)}</div>` : ''}
+    ${e.notes ? `<div class="hint">“${esc(e.notes)}”</div>` : ''}
+    ${x <= T0 ? `<button class="btn block soft" data-act="editday" data-arg="${x}">Edit this day</button>` : ''}</div>`;
 }

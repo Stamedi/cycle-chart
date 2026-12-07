@@ -1,9 +1,9 @@
 // Everything a tap can do. Buttons carry data-act="<name>" and data-arg.
-import { today, nice } from '../logic/dates.js';
+import { today, nice, add } from '../logic/dates.js';
 import { otherPeak, suggestNewCycle } from '../logic/rules.js';
 import { defaultState, SYMPTOM_COLORS } from '../data/schema.js';
 import { parseBackup, summarize, exportFile } from '../data/backup.js';
-import { ctx, U, E, cdOf, cycleIndexFor, edit, setField, save, saveUI } from './ctx.js';
+import { ctx, U, E, A, cdOf, cycleIndexFor, edit, setField, save, saveUI } from './ctx.js';
 import { $, getPath, setPath } from './util.js';
 import { ask, toast } from './dialogs.js';
 import { render, go } from './render.js';
@@ -161,33 +161,47 @@ export const ACT = {
     U.pkey = null; // scroll back to today
     render();
   },
-  pzoom(v) { U.col = Math.max(18, Math.min(44, U.col + +v * 6)); saveUI(); render(); },
-  rot(v) { U.rot = v === '1'; U.rotAuto = false; render(); },
+  // landscape chart: starts fitted to the screen; − / + zoom from there
+  pzoom(v) { U.rotCol = Math.max(10, Math.min(44, (U.rotCol || U.rotFit || U.col) + +v * 6)); render(); },
+  rot(v) {
+    U.rot = v === '1';
+    U.rotAuto = false;
+    if (U.rot) {
+      U.rotCol = null;
+      // from the Calendar's day views, show the cycle of the selected day
+      if (U.tab === 'cal' && U.cz !== 'chart') { const k = cycleIndexFor(U.cs > today() ? today() : U.cs); U.ci = k >= 0 ? k : ctx.S.cycles.length - 1; }
+    }
+    render();
+  },
 
   /* calendar */
   calz(v) {
-    if (v === 'chart') {
-      const k = cycleIndexFor(U.cs);
-      U.sel = U.cs > today() ? today() : U.cs;
-      U.cmode = 'paper';
-      saveUI();
-      go('chart');
-      if (k >= 0) { U.ci = k; render(); }
-      return;
+    if (v === U.cz) return;
+    if (v === 'chart') { const k = cycleIndexFor(U.cs > today() ? today() : U.cs); U.ci = k >= 0 ? k : ctx.S.cycles.length - 1; U.pkey = null; }
+    else if (U.cz === 'chart' && U.ci != null) {
+      // leaving the chart: keep the calendar on that cycle (its last day so far)
+      const a = A(U.ci), end = a.next ? add(a.next, -1) : today();
+      if (U.cs < a.start || U.cs > end) U.cs = end;
     }
     U.cz = v;
     saveUI();
     if (v === 'year') U.cy = +U.cs.slice(0, 4);
     if (v === 'month') U.cm = U.cs.slice(0, 7);
     render();
+    scrollTo(0, 0);
   },
   calnav(v) {
     if (U.cz === 'year') U.cy += +v;
+    else if (U.cz === 'chart') { const k = U.ci + +v; if (k < 0 || k >= ctx.S.cycles.length) return; U.ci = k; U.pkey = null; }
     else if (U.cz === 'month') { const [y, m] = U.cm.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + +v, 1)); U.cm = d.toISOString().slice(0, 7); }
     else { const d = new Date(Date.parse(U.cs) + 7 * +v * 864e5); U.cs = d.toISOString().slice(0, 10); }
     render();
   },
-  caltoday() { U.cs = today(); U.cy = +U.cs.slice(0, 4); U.cm = U.cs.slice(0, 7); render(); },
+  caltoday() {
+    U.cs = today(); U.cy = +U.cs.slice(0, 4); U.cm = U.cs.slice(0, 7);
+    if (U.cz === 'chart') { U.ci = Math.max(0, cycleIndexFor(U.cs)); U.pkey = null; }
+    render();
+  },
   calmonth(v) { U.cm = v; U.cz = 'month'; saveUI(); render(); },
   calsel(v) { U.cs = v; render(); },
   editday(v) { U.sel = v; go('today'); },

@@ -23,11 +23,19 @@ export function render() {
     $('sheet').classList.add('open');
   } else $('sheet').classList.remove('open');
 
-  if (U.rot && U.tab === 'chart' && ctx.S.cycles.length) {
+  if (U.rot && (U.tab === 'chart' || U.tab === 'cal') && ctx.S.cycles.length && U.ci != null) {
     const rb = document.querySelector('#rot .rb'), rs = rb ? [rb.scrollLeft, rb.scrollTop] : null;
     $('rotInner').innerHTML = rotHTML();
     $('rot').classList.add('open');
-    const nb = document.querySelector('#rot .rb');
+    let nb = document.querySelector('#rot .rb');
+    // fitted view: measure the real space (notch margins included) and redraw once if it overflows
+    if (!U.rotCol && nb.scrollWidth > nb.clientWidth + 1) {
+      const lw = nb.querySelector('.labels').offsetWidth;
+      U.rotCol = Math.max(10, Math.floor((nb.clientWidth - lw - 1) / A(U.ci).days.length));
+      $('rotInner').innerHTML = rotHTML();
+      U.rotCol = null;
+      nb = document.querySelector('#rot .rb');
+    }
     if (rs) { nb.scrollLeft = rs[0]; nb.scrollTop = rs[1]; }
   } else { $('rot').classList.remove('open'); U.rot = false; }
 

@@ -4,6 +4,7 @@ import { ctx, U, E, A } from '../ctx.js';
 import { svgI, IC } from '../icons.js';
 import { curveDays, curveSVG, marksSVG, symSVG, FLC } from '../components/curve.js';
 import { paperSVG } from '../components/paper.js';
+import { fitCol } from '../gestures.js';
 import { onboarding } from './today.js';
 
 export function vChart() {
@@ -37,17 +38,7 @@ export function vChart() {
       <div class="symtab"><div class="between"><h2 class="sect" style="font-size:13px">Symptoms & activity</h2><button class="linkbtn" data-act="tab" data-arg="set">Edit rows</button></div>${symSVG(a, days, W - 32, U.csel)}</div>
       <div class="legend" style="padding:4px 16px 0">${leg}</div></div>`;
   } else {
-    // portrait paper chart: day columns sized so the chosen range fits beside the frozen labels
-    const avail = W - 101, span = { cycle: a.days.length, '2w': 14, '1w': 7 }[U.prange] || 14;
-    U.pcol = U.prange === 'cycle' ? Math.max(6, avail / span) : Math.max(12, Math.floor(avail / span));
-    const { L, s } = paperSVG(a, U.pcol);
-    const rb = (v, t) => `<button class="pill sm ${U.prange === v ? 'on dark' : ''}" data-act="prange" data-arg="${v}" aria-pressed="${U.prange === v}">${t}</button>`;
-    h += `<div class="card" style="padding:12px 0 0;overflow:hidden">
-      <div class="between" style="padding:0 12px 10px;gap:8px"><span class="hint">Tap a day to edit it</span>
-      <div class="row" style="gap:6px;flex:none"><button class="pill sm" data-act="ptoday">Today</button><button class="round sm" data-act="rot" data-arg="1" aria-label="Rotate to landscape">${svgI(IC.rotate, '#2A1630', 20)}</button></div></div>
-      <div class="pills" style="padding:0 12px 12px;flex-wrap:nowrap">${rb('cycle', 'Whole cycle')}${rb('2w', '2 weeks')}${rb('1w', '1 week')}</div>
-      <div class="chartwrap"><div class="labels">${L}</div><div class="pscroll">${s}</div></div></div>
-      <div class="legend"><span>♥ intercourse (grey = protected)</span><span>St Cr EW = sticky, creamy, eggwhite</span><span>D St M W L = sensation</span><span><span class="sw" style="background:#2E7D32"></span>end of fertile phase</span><span>Turn the phone sideways for the full chart</span></div>`;
+    h += paperCard(a, W);
   }
   const fe = a.fertEnd != null
     ? ['CD ' + (a.fertEnd + 1) + ', evening', fertEndReason(a)]
@@ -63,8 +54,26 @@ export function vChart() {
   return h;
 }
 
+/** The portrait paper chart card with its range choices, shared by Chart and Calendar. */
+export function paperCard(a, W) {
+  // day columns sized so the chosen range fits beside the frozen labels
+  const avail = W - 101, span = { cycle: a.days.length, '2w': 14, '1w': 7 }[U.prange] || 14;
+  U.pcol = U.prange === 'cycle' ? Math.max(6, avail / span) : Math.max(12, Math.floor(avail / span));
+  const { L, s } = paperSVG(a, U.pcol);
+  const rb = (v, t) => `<button class="pill sm ${U.prange === v ? 'on dark' : ''}" data-act="prange" data-arg="${v}" aria-pressed="${U.prange === v}">${t}</button>`;
+  return `<div class="card" style="padding:12px 0 0;overflow:hidden">
+    <div class="between" style="padding:0 12px 10px;gap:8px"><span class="hint">Tap a day to edit it</span>
+    <div class="row" style="gap:6px;flex:none"><button class="pill sm" data-act="ptoday">Today</button><button class="round sm" data-act="rot" data-arg="1" aria-label="Rotate to landscape">${svgI(IC.rotate, '#2A1630', 20)}</button></div></div>
+    <div class="pills" style="padding:0 12px 12px;flex-wrap:nowrap">${rb('cycle', 'Whole cycle')}${rb('2w', '2 weeks')}${rb('1w', '1 week')}</div>
+    <div class="chartwrap"><div class="labels">${L}</div><div class="pscroll">${s}</div></div></div>
+    <div class="legend"><span>♥ intercourse (grey = protected)</span><span>St Cr EW = sticky, creamy, eggwhite</span><span>D St M W L = sensation</span><span><span class="sw" style="background:#2E7D32"></span>end of fertile phase</span><span>Turn the phone sideways for the whole cycle</span></div>`;
+}
+
 export function rotHTML() {
-  const a = A(U.ci), { L, s } = paperSVG(a, U.col), endD = a.next ? add(a.next, -1) : today();
+  // the rotated view is as wide as the phone is long; fit the whole cycle into it
+  const a = A(U.ci), long = matchMedia('(orientation: landscape)').matches ? innerWidth : innerHeight;
+  U.rotFit = fitCol(long - 16, 100, a.days.length);
+  const { L, s } = paperSVG(a, U.rotCol || U.rotFit), endD = a.next ? add(a.next, -1) : today();
   return `<div class="rh"><button class="round sm" data-act="rot" data-arg="0" aria-label="Back to portrait">${svgI(IC.left, '#2A1630', 20)}</button>
     <h2 class="disp">Cycle ${U.ci + 1} · whole cycle<small>${short(a.start)} – ${short(endD)}${a.peak != null ? ' · peak CD ' + (a.peak + 1) : ''}${a.shift ? ' · shift CD ' + (a.shift.first + 1) : ''}${a.coverline != null ? ' · coverline ' + a.coverline.toFixed(2) : ''}</small></h2>
     <button class="round sm" data-act="pzoom" data-arg="-1" aria-label="Zoom out">−</button><button class="round sm" data-act="pzoom" data-arg="1" aria-label="Zoom in">+</button></div>
