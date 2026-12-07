@@ -4,15 +4,17 @@ import { VitePWA } from 'vite-plugin-pwa';
 export default defineConfig({
   // relative paths so the app works under any folder (GitHub Pages serves /cycle-chart/)
   base: './',
+  define: { __APP_VERSION__: JSON.stringify(process.env.npm_package_version || 'dev') },
   plugins: [
     VitePWA({
-      // the "New version – reload" banner comes in milestone 5; until then a new
-      // version activates on its own and is used from the next launch
-      registerType: 'autoUpdate',
+      // a new version waits for a tap on the "New version – reload" banner (see src/sw.js)
+      registerType: 'prompt',
       injectRegister: false,
+      strategies: 'injectManifest',
+      srcDir: 'src',
       filename: 'sw.js',
       manifestFilename: 'manifest.webmanifest',
-      includeAssets: ['icon.svg', 'icon-192.png', 'icon-512.png'],
+      includeAssets: ['icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'],
       manifest: {
         name: 'Cycle Chart',
         short_name: 'Cycle',
@@ -27,13 +29,8 @@ export default defineConfig({
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: {
+      injectManifest: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
-        navigateFallback: 'index.html',
-        cleanupOutdatedCaches: true,
-        // we register the worker ourselves, so take over from the prototype's worker right away
-        skipWaiting: true,
-        clientsClaim: true,
       },
     }),
   ],

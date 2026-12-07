@@ -5,6 +5,7 @@ import { ctx, U, E, A, cycleIndexFor, cdOf, symLabel, tagLabel, hadSex, realPeri
 import { esc } from '../util.js';
 import { svgI, IC } from '../icons.js';
 import { spark } from '../components/spark.js';
+import { backupDue, showInstallCard } from '../../logic/notices.js';
 
 export const TILES = [
   { id: 'period', l: 'Period', c: '#C62828' }, { id: 'fluid', l: 'Fluid & sensation', c: '#4FB3BF' },
@@ -60,6 +61,9 @@ export function onboarding() {
   <p class="hint" style="margin:0 0 14px">When did your current cycle start? Pick the first day of your last period.</p>
   <input type="date" class="txt" id="firstDay" value="${today()}" max="${today()}">
   <div style="margin-top:14px"><button class="btn pri block" data-act="start">Start charting</button></div></div>
+  <div class="card"><h2 class="sect" style="margin:0 0 6px">Moving from another phone?</h2>
+  <p class="hint" style="margin:0 0 12px">Restore a backup file you exported from Cycle Chart. You'll see what it holds before anything is replaced.</p>
+  <label class="btn block" style="display:flex;align-items:center;justify-content:center">Restore from a backup<input type="file" accept="application/json,.json" id="imp" hidden></label></div>
   <div class="note">Everything stays on this phone. Use Settings → Export backup now and then.</div>`;
 }
 
@@ -119,8 +123,20 @@ export function vToday() {
     return `<button class="tile ${v == null ? 'empty' : ''}" data-act="open" data-arg="${t.id}"><span class="ic">${svgI(IC[t.id], t.c, 20)}</span><span class="tx"><span class="l">${t.l}</span><span class="v">${v == null ? (t.id === 'notes' ? 'Add' : 'Not logged') : esc(v)}</span></span></button>`;
   }).join('');
 
-  return `<div class="hdr"><h1 class="disp">${fmt(d, { month: 'long' })}</h1><button class="round" data-act="tab" data-arg="cal" aria-label="Open calendar">${svgI(IC.calSm, '#2A1630', 22)}</button></div>
+  // gentle cards: install from Safari, backup reminder
+  const install = showInstallCard({ standalone: navigator.standalone, dismissed: U.installDismissed })
+    ? `<div class="card notice"><div class="between" style="align-items:flex-start;gap:8px"><h2 class="sect" style="font-size:16px">Add Cycle Chart to your Home Screen</h2><button class="x" data-act="installHide" aria-label="Dismiss">×</button></div>
+      <p class="hint" style="margin:6px 0 0">In Safari, tap <b>Share</b> <span aria-hidden="true">⎋</span> then <b>Add to Home Screen</b>. Open it from there from now on.</p>
+      <p class="hint" style="margin:6px 0 0">Why: Safari can delete a website's data after 7 days without a visit. Apps on the Home Screen are kept.</p></div>` : '';
+  const due = backupDue({ lastBackupAt: ctx.S.settings.lastBackupAt, daysLogged: Object.keys(ctx.S.days).length, now: Date.now(), snoozedUntil: U.backupSnooze });
+  const backup = due && d === T0
+    ? `<div class="card notice"><h2 class="sect" style="font-size:16px">Time for a backup</h2>
+      <p class="hint" style="margin:6px 0 12px">${ctx.S.settings.lastBackupAt ? 'Your last backup is more than a month old.' : 'You haven\'t saved a backup yet.'} Your chart lives only on this phone, so keep a copy somewhere safe.</p>
+      <div class="row" style="gap:8px"><button class="btn sm pri" data-act="exp">Export now</button><button class="btn sm" data-act="backupLater">Later</button></div></div>` : '';
+
+  return `${install}<div class="hdr"><h1 class="disp">${fmt(d, { month: 'long' })}</h1><button class="round" data-act="tab" data-arg="cal" aria-label="Open calendar">${svgI(IC.calSm, '#2A1630', 22)}</button></div>
   <div class="week">${strip}</div>${cyc}${temp}
+  ${backup}
   <div class="between" style="padding:0 4px"><h2 class="sect">${d === T0 ? 'Log today' : 'Log ' + nice(d)}</h2><span class="hint">${logged} of 8 logged</span></div>
   <div class="tiles">${tiles}</div>
   ${d !== T0 ? `<button class="btn block" data-act="sel" data-arg="${T0}">Back to today</button>` : ''}`;

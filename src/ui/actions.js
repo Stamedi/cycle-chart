@@ -3,6 +3,8 @@ import { today, nice, add } from '../logic/dates.js';
 import { otherPeak, suggestNewCycle } from '../logic/rules.js';
 import { defaultState, SYMPTOM_COLORS } from '../data/schema.js';
 import { parseBackup, summarize, exportFile } from '../data/backup.js';
+import { SNOOZE_MS } from '../logic/notices.js';
+import { renameSymptom, recolourSymptom, setSymptomHidden, moveSymptom } from '../data/symptoms.js';
 import { ctx, U, E, A, cdOf, cycleIndexFor, edit, setField, save, saveUI } from './ctx.js';
 import { $, getPath, setPath } from './util.js';
 import { ask, toast } from './dialogs.js';
@@ -208,10 +210,17 @@ export const ACT = {
 
   /* settings */
   rmSym(v) {
-    ask('Remove this symptom row? Days already logged keep their data.', 'Remove').then((ok) => {
-      if (ok) { ctx.S.settings.symptoms = ctx.S.settings.symptoms.filter((s) => s.id !== v); save(); render(); }
+    ask('Remove this symptom row? Days already logged keep their data, but it no longer shows. To keep it on the chart, hide it instead.', 'Remove').then((ok) => {
+      if (ok) { ctx.S.settings.symptoms = ctx.S.settings.symptoms.filter((s) => s.id !== v); U.symEdit = null; save(); render(); }
     });
   },
+  installHide() { U.installDismissed = true; saveUI(); render(); },
+  backupLater() { U.backupSnooze = Date.now() + SNOOZE_MS; saveUI(); render(); toast('Reminder hidden for a week'); },
+  symEditRow(v) { U.symEdit = U.symEdit === v ? null : v; render(); },
+  symShow(v) { const s = ctx.S.settings.symptoms.find((x) => x.id === v); ctx.S.settings.symptoms = setSymptomHidden(ctx.S.settings.symptoms, v, !s.hidden); save(); render(); },
+  symRename(v) { ctx.S.settings.symptoms = renameSymptom(ctx.S.settings.symptoms, v, ($('symName') || {}).value); save(); render(); toast('Renamed'); },
+  symColour(v, t) { ctx.S.settings.symptoms = recolourSymptom(ctx.S.settings.symptoms, t.dataset.f, v); save(); render(); },
+  symMove(v, t) { ctx.S.settings.symptoms = moveSymptom(ctx.S.settings.symptoms, t.dataset.f, +v); save(); render(); },
   addSym() {
     const v = $('newSym').value.trim();
     if (!v) return;
@@ -229,10 +238,12 @@ export const ACT = {
     const r = await exportFile(ctx.S, today());
     if (r === 'shared' || r === 'downloaded') { ctx.S.settings.lastBackupAt = new Date().toISOString(); save(); render(); toast('Backup exported'); }
   },
-  wipe() {
-    ask('Delete ALL chart data on this phone? This cannot be undone.', 'Delete').then((ok) => {
-      if (ok) { ctx.S = defaultState(); save(); U.tab = 'today'; U.sel = today(); render(); }
-    });
+  // two confirmations: the first points to a backup, the second says what is lost
+  async wipe() {
+    const n = Object.keys(ctx.S.days).length;
+    if (!(await ask('Delete all chart data on this phone? Export a backup first if you might want it back.', 'Continue'))) return;
+    if (!(await ask(`Really delete ${n} logged day${n === 1 ? '' : 's'} and ${ctx.S.cycles.length} cycle${ctx.S.cycles.length === 1 ? '' : 's'}? This cannot be undone.`, 'Delete everything'))) return;
+    ctx.S = defaultState(); save(); U.tab = 'today'; U.sel = today(); render(); toast('All data deleted');
   },
 };
 
@@ -244,7 +255,7 @@ export function importFile(file) {
     try { s = parseBackup(r.result); } catch { return toast('Not a valid backup file'); }
     const m = summarize(s);
     ask(`This backup has ${m.cycles} cycle${m.cycles === 1 ? '' : 's'} and ${m.days} logged day${m.days === 1 ? '' : 's'}${m.from ? ` (${m.from} to ${m.to})` : ''}.\n\nReplace all current data with it?`, 'Replace').then((ok) => {
-      if (ok) { ctx.S = s; save(); U.ci = null; toast('Backup restored'); render(); }
+      if (ok) { ctx.S = s; save(); U.ci = null; U.tab = 'today'; U.sel = today(); toast('Backup restored'); render(); }
     });
   };
   r.readAsText(file);

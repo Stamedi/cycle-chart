@@ -32,6 +32,7 @@ export function vChart() {
       a.fert ? '<span><span class="sw" style="background:#FCE4EF"></span>fertile (your marks)</span>' : '',
       ...fl.map((f) => `<span><span class="sw" style="background:${FLC[f]}"></span>${f}</span>`),
     ].filter(Boolean).join('');
+    if (!days.some((x) => x.e.temp != null)) h += '<div class="note" style="margin:0">No temperatures in this cycle yet – log one on Today and the curve starts here.</div>';
     h += `<div class="card" style="padding:14px 0 12px;display:flex;flex-direction:column;gap:8px">
       <button class="tipbar" data-act="cedit"><span>${nice(U.csel)} · CD ${sk + 1} ›</span><b>${tv}</b></button>
       ${curveSVG(a, days, W, U.csel)}${marksSVG(a, days, W)}

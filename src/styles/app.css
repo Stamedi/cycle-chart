@@ -189,6 +189,8 @@ svg text{font-family:var(--font)}
 
 #toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 14px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:60}
 #toast.show{opacity:1}
+#upd{position:fixed;left:16px;right:16px;top:calc(10px + env(safe-area-inset-top));display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--ink);color:#fff;padding:8px 8px 8px 14px;border-radius:14px;font-size:14px;font-weight:600;z-index:70;max-width:480px;margin:0 auto;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+#upd[hidden]{display:none}
 .ask{position:fixed;inset:0;background:rgba(42,22,48,.35);display:none;z-index:70;align-items:center;justify-content:center;padding:16px}
 .ask.open{display:flex}
 .ask>div{background:#fff;border-radius:20px;padding:20px;max-width:360px;width:100%}
@@ -202,3 +204,18 @@ svg text{font-family:var(--font)}
 /* calendar header: keep the title on one line beside the buttons */
 .calhdr h1{white-space:nowrap;font-size:22px}
 .calhdr .round.sm{width:36px;height:36px}
+
+/* settings: symptom rows */
+.setrow{border-bottom:1px solid var(--line)}
+.setrow .swr{border-bottom:0}
+.setrow.off .t b{color:var(--mut);font-weight:400}
+.setrow .swatch{width:12px;height:12px;border-radius:3px;flex:none;margin:0}
+.setrow .swr>button.t{border:0;background:none;padding:6px 0;text-align:left;color:inherit;font:inherit}
+.seted{padding:0 12px 14px}
+.palette{display:flex;flex-wrap:wrap;gap:8px}
+.dotc{width:32px;height:32px;border-radius:16px;border:0;box-shadow:inset 0 0 0 2px rgba(255,255,255,.0)}
+.dotc.on{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--ink)}
+
+/* gentle notice cards on Today */
+.card.notice{border:1.5px solid var(--fertL);background:#fff}
+.card.notice .x{border:0;background:none;font-size:22px;line-height:1;color:var(--mut);padding:0 4px}

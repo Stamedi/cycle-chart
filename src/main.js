@@ -14,6 +14,7 @@ import { ctx, U, E, setField, save } from './ui/ctx.js';
 import { ACT, importFile } from './ui/actions.js';
 import { render } from './ui/render.js';
 import { toast } from './ui/dialogs.js';
+import { $ } from './ui/util.js';
 import { zoomStep, pinchDir, swipeDir } from './ui/gestures.js';
 
 /* ---------- events ---------- */
@@ -147,7 +148,20 @@ document.addEventListener('visibilitychange', () => {
 })();
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
   // remove caches left by the prototype's hand-written service worker
   if ('caches' in window) ['cycle-v1', 'cycle-v2'].forEach((c) => caches.delete(c));
+  const sw = navigator.serviceWorker;
+  let tapped = false;
+  const banner = (reg) => { const b = $('upd'); b.hidden = false; $('updGo').onclick = () => { tapped = true; if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' }); else location.reload(); }; };
+  // reload only after she taps; the very first install also changes the controller
+  sw.addEventListener('controllerchange', () => { if (tapped) location.reload(); });
+  sw.register('./sw.js').then((reg) => {
+    if (reg.waiting && sw.controller) banner(reg);
+    reg.addEventListener('updatefound', () => {
+      const w = reg.installing;
+      if (w) w.addEventListener('statechange', () => { if (w.state === 'installed' && sw.controller) banner(reg); });
+    });
+    // an app left open on the phone checks for a new version when it comes back to the front
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  }).catch(() => {});
 }

@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Cycle">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
 <title>Cycle Chart</title>
 <meta name="description" content="A personal fertility-awareness chart: waking temperature, period, cervical fluid, cervix, intimacy, exercise, symptoms and notes, with a temperature curve, paper-style chart and calendar. Data stays on the device.">
 </head>
@@ -20,6 +20,7 @@
 <div class="sheet" id="sheet"><div class="panel" id="panel" role="dialog" aria-modal="true"></div></div>
 <div class="rot" id="rot"><div class="inner" id="rotInner"></div></div>
 <div id="toast" role="status"></div>
+<div id="upd" role="status" hidden><span>New version</span><button class="btn sm pri" id="updGo">Reload</button></div>
 <div class="ask" id="ask"><div><p id="askMsg"></p><div class="row" style="justify-content:flex-end"><button class="btn sm" id="askNo">Cancel</button><button class="btn sm pri" id="askYes">OK</button></div></div></div>
 <script type="module" src="./src/main.js"></script>
 </body>
