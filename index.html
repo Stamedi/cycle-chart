@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#d81b60">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Cycle">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Cycle Chart</title>
+<meta name="claude:search" content="A mobile cycle charting app modeled on a paper fertility awareness chart. Log daily waking temperature, period, cervical fluid, sensation, cervix and symptoms, and see them on a scrollable chart with coverline and peak-day counts. Data stays in the browser with JSON backup.">
+<style>
+:root{--acc:#d81b60;--acc2:#fce4ec;--ink:#222;--mut:#777;--line:#e3e3e3;--bg:#faf8f9;--card:#fff;--fert:rgba(216,27,96,.10)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;display:flex;align-items:center;gap:8px}
+header h1{font-size:16px;margin:0;flex:1;text-align:center;font-weight:600}
+header h1 small{display:block;font-weight:400;color:var(--mut);font-size:12px}
+.ib{border:0;background:none;font-size:22px;width:38px;height:38px;border-radius:10px;color:var(--ink)}
+.ib:active{background:#eee}.ib:disabled{opacity:.25}
+main{padding:12px;padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+.chartwrap{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.labels{flex:none;border-right:1px solid var(--line);background:#fcfcfc}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;flex:1}
+svg text{font-family:inherit}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:12px}
+.card h3{margin:0 0 8px;font-size:14px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:13px}
+.stats b{display:block;font-size:15px}
+.stats .full{grid-column:1/-1}
+.hint{color:var(--mut);font-size:12px}
+.fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));background:var(--acc);color:#fff;border:0;border-radius:28px;padding:14px 22px;font-size:16px;font-weight:600;box-shadow:0 4px 14px rgba(216,27,96,.35)}
+.btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 14px;font-size:15px;color:var(--ink)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.danger{color:#c62828}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;z-index:20}
+.sheet.open{display:block}
+.panel{position:absolute;left:0;right:0;bottom:0;max-height:92vh;overflow:auto;background:var(--card);border-radius:16px 16px 0 0;padding:0 16px calc(20px + env(safe-area-inset-bottom))}
+.phead{position:sticky;top:0;background:var(--card);display:flex;align-items:center;gap:6px;padding:12px 0 10px;border-bottom:1px solid var(--line);z-index:2}
+.phead h2{flex:1;margin:0;font-size:16px;text-align:center}
+.phead h2 small{display:block;color:var(--mut);font-weight:400;font-size:12px}
+.sec{margin-top:14px}
+.sec>label,.lab{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button,.tog{border:1px solid var(--line);background:#fff;border-radius:18px;padding:7px 12px;font-size:14px;color:var(--ink)}
+.chips button.on,.tog.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.temprow{display:flex;gap:6px;align-items:center}
+.temprow input[type=text]{width:96px;font-size:22px;text-align:center;padding:6px;border:1px solid var(--line);border-radius:10px}
+.temprow .step{width:44px;height:44px;font-size:22px;border:1px solid var(--line);background:#fff;border-radius:10px}
+input[type=time],input[type=date],.txt{font-size:15px;padding:8px;border:1px solid var(--line);border-radius:10px;background:#fff;width:100%}
+input[type=time]{width:auto}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.symrow{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#333;color:#fff;padding:8px 14px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30}
+#toast.show{opacity:1}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mut);margin-top:8px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px;margin-right:3px}
+</style>
+</head>
+<body>
+<header>
+  <button class="ib" id="prev" aria-label="Previous cycle">‹</button>
+  <h1 id="title">Cycle Chart</h1>
+  <button class="ib" id="next" aria-label="Next cycle">›</button>
+  <button class="ib" id="gear" aria-label="Settings">⚙︎</button>
+</header>
+<main id="main"></main>
+<button class="fab" id="todayBtn">＋ Today</button>
+
+<div class="sheet" id="daySheet"><div class="panel" id="dayPanel"></div></div>
+<div class="sheet" id="setSheet"><div class="panel" id="setPanel"></div></div>
+<div id="toast"></div>
+<div class="sheet" id="askSheet" style="z-index:40"><div class="panel" style="bottom:auto;top:30%;left:16px;right:16px;border-radius:16px;padding:18px"><p id="askMsg" style="margin:0 0 14px"></p><div class="row" style="justify-content:flex-end"><button class="btn" id="askNo">Cancel</button><button class="btn pri" id="askYes">OK</button></div></div></div>
+
+<script>
+/* ---------- storage ---------- */
+const KEY='cyclechart.v1';
+const DEF={cycles:[],entries:{},defaultTime:'08:00',symptoms:[
+  {id:'cramps',label:'Cramps'},{id:'headache',label:'Headache'},{id:'painkiller',label:'Painkiller'},
+  {id:'abs',label:'Ab workout'},{id:'bloated',label:'Bloated'},{id:'breast',label:'Breast tenderness'}]};
+const clone=o=>JSON.parse(JSON.stringify(o));
+let S=load();
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.entries)return Object.assign(clone(DEF),s)}catch(e){}return clone(DEF)}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('⚠️ Could not save')}}
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+
+/* ---------- dates (UTC-safe) ---------- */
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d)};
+const fd=t=>new Date(t).toISOString().slice(0,10);
+const add=(s,n)=>fd(pd(s)+n*864e5);
+const diff=(a,b)=>Math.round((pd(b)-pd(a))/864e5);
+const today=()=>{const d=new Date();return fd(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()))};
+const DOW=['S','M','T','W','T','F','S'];
+const dow=s=>new Date(pd(s)).getUTCDay();
+const nice=(s,o={weekday:'short',day:'numeric',month:'short'})=>new Date(pd(s)).toLocaleDateString(undefined,{...o,timeZone:'UTC'});
+const dm=s=>{const[,m,d]=s.split('-');return (+d)+'/'+(+m)};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- state ---------- */
+let ci=S.cycles.length-1; // viewed cycle index
+let cur=null;              // date open in editor
+const cycleIndexFor=d=>{let k=-1;S.cycles.forEach((c,i)=>{if(c<=d)k=i});return k};
+
+/* ---------- analysis (TCOYF-style helpers) ---------- */
+function analyze(i){
+  const start=S.cycles[i],next=S.cycles[i+1],T0=today();
+  const len=next?diff(start,next):null;
+  const n=next?len:Math.max(diff(start,T0)+1,35);
+  const days=[];for(let k=0;k<n;k++){const date=add(start,k);days.push({k,cd:k+1,date,e:S.entries[date]||{}})}
+  const T=days.map(d=>(d.e.temp!=null&&!d.e.tempOff)?d.e.temp:null);
+  let shift=null,coverline=null;
+  for(let k=1;k<T.length&&!shift;k++){
+    if(T[k]==null)continue;
+    const prev=[];for(let j=k-1;j>=0&&prev.length<6;j--)if(T[j]!=null)prev.push(T[j]);
+    if(prev.length<6)continue;
+    const base=Math.max(...prev);if(T[k]<=base)continue;
+    const highs=[k];let j=k+1;
+    while(highs.length<4&&j<T.length){if(T[j]==null){j++;continue}if(T[j]>base){highs.push(j);j++}else break}
+    if(highs.length>=3&&T[highs[2]]>=base+0.2-1e-9){shift={first:k,confirm:highs[2]};coverline=base+0.05}
+    else if(highs.length>=4){shift={first:k,confirm:highs[3]};coverline=base+0.05}
+  }
+  let peak=null;days.forEach(d=>{if(d.e.peak)peak=d.k});
+  let fertEnd=null;if(shift&&peak!=null)fertEnd=Math.max(shift.confirm,peak+3);
+  const luteal=(shift&&len)?len-shift.first:null;
+  return{start,next,len,days,shift,coverline,peak,fertEnd,luteal};
+}
+function cycleStats(){
+  const L=[];for(let i=0;i<S.cycles.length-1;i++)L.push(diff(S.cycles[i],S.cycles[i+1]));
+  const last=L.slice(-12);return last.length?{short:Math.min(...last),long:Math.max(...last),n:last.length}:null;
+}
+
+/* ---------- chart ---------- */
+const COL=30,LW=96,SH=9;
+function chartSVG(a){
+  const T0=today(),n=a.days.length;
+  const temps=a.days.map(d=>d.e.temp).filter(t=>t!=null);
+  let tmin=36.0,tmax=37.2;
+  if(temps.length){tmin=Math.min(tmin,Math.floor((Math.min(...temps)-.05)*20)/20);tmax=Math.max(tmax,Math.ceil((Math.max(...temps)+.05)*20)/20)}
+  const steps=Math.round((tmax-tmin)*20),TH=steps*SH+SH;
+  const rows=[
+    {key:'cd',h:20,label:'Cycle day'},{key:'date',h:17,label:'Date'},{key:'dow',h:16,label:'Day'},
+    {key:'tc',h:17,label:'Temp count'},{key:'pc',h:17,label:'Peak count'},
+    {key:'temp',h:TH,label:'Temperature'},
+    {key:'sex',h:20,label:'Intercourse'},{key:'fluid',h:22,label:'Period / fluid'},
+    {key:'sens',h:19,label:'Sensation'},{key:'cervix',h:19,label:'Cervix'},{key:'ovp',h:17,label:'Ov. pain'},
+    {key:'fert',h:20,label:'Fertile / Peak'},{key:'notes',h:19,label:'Notes'},
+    ...S.symptoms.map(s=>({key:'sym:'+s.id,h:17,label:s.label}))];
+  let y=0;const R={};rows.forEach(r=>{r.y=y;y+=r.h;R[r.key]=r});const H=y,W=n*COL;
+  const ty=t=>R.temp.y+SH/2+(tmax-t)*20*SH;
+  const tx=(x,y,s,a='')=>`<text x="${x}" y="${y}" ${a}>${s}</text>`;
+  const mid=r=>r.y+r.h/2+4;
+
+  // left labels
+  let L=`<svg width="${LW}" height="${H}" font-size="11" fill="#555">`;
+  rows.forEach(r=>{L+=`<line x1="0" x2="${LW}" y1="${r.y+r.h}" y2="${r.y+r.h}" stroke="#e3e3e3"/>`;
+    if(r.key!=='temp')L+=tx(LW-6,mid(r),esc(r.label.length>15?r.label.slice(0,14)+'…':r.label),'text-anchor="end"')});
+  for(let k=0;k<=steps;k++){const t=tmax-k*.05;if(Math.abs(t*10-Math.round(t*10))<1e-6)
+    L+=tx(LW-6,ty(t)+4,t.toFixed(1),`text-anchor="end" ${Math.abs(t-37)<1e-6?'font-weight="700" fill="#222"':''}`)}
+  L+='</svg>';
+
+  // right chart
+  let s=`<svg width="${W}" height="${H}" font-size="11" text-anchor="middle" id="chartSvg">`;
+  a.days.forEach(d=>{const x=d.k*COL;
+    if(d.e.fertile){s+=`<rect x="${x}" y="${R.temp.y}" width="${COL}" height="${TH}" fill="var(--fert)"/><rect x="${x}" y="${R.fert.y}" width="${COL}" height="${R.fert.h}" fill="#e91e63" opacity=".85"/>`}
+    if(d.date===T0)s+=`<rect x="${x}" y="0" width="${COL}" height="${H}" fill="rgba(255,193,7,.15)"/>`;
+    if(d.date>T0)s+=`<rect x="${x}" y="0" width="${COL}" height="${H}" fill="rgba(0,0,0,.025)"/>`;
+  });
+  for(let k=0;k<=steps;k++){const t=tmax-k*.05,yy=ty(t),whole=Math.abs(t*10-Math.round(t*10))<1e-6,is37=Math.abs(t-37)<1e-6;
+    s+=`<line x1="0" x2="${W}" y1="${yy}" y2="${yy}" stroke="${is37?'#999':whole?'#ddd':'#f1f1f1'}" ${is37?'stroke-width="1.5"':''}/>`}
+  rows.forEach(r=>s+=`<line x1="0" x2="${W}" y1="${r.y+r.h}" y2="${r.y+r.h}" stroke="#e3e3e3"/>`);
+  for(let k=0;k<=n;k++)s+=`<line x1="${k*COL}" x2="${k*COL}" y1="0" y2="${H}" stroke="#ececec"/>`;
+  if(a.coverline!=null)s+=`<line x1="0" x2="${W}" y1="${ty(a.coverline)}" y2="${ty(a.coverline)}" stroke="#1e88e5" stroke-width="1.5" stroke-dasharray="5 3"/>`;
+  if(a.shift)s+=`<line x1="${a.shift.first*COL}" x2="${a.shift.first*COL}" y1="${R.temp.y}" y2="${R.temp.y+TH}" stroke="#1e88e5" stroke-width="1.5"/>`;
+
+  // temp line
+  const pts=a.days.filter(d=>d.e.temp!=null&&!d.e.tempOff).map(d=>`${d.k*COL+COL/2},${ty(d.e.temp)}`);
+  if(pts.length>1)s+=`<polyline points="${pts.join(' ')}" fill="none" stroke="#333" stroke-width="1.6"/>`;
+  a.days.forEach(d=>{if(d.e.temp==null)return;const cx=d.k*COL+COL/2,cy=ty(d.e.temp);
+    s+=d.e.tempOff?`<circle cx="${cx}" cy="${cy}" r="4.5" fill="#fff" stroke="#aaa" stroke-dasharray="2 2"/>`
+      :`<circle cx="${cx}" cy="${cy}" r="4.5" fill="${a.shift&&d.k>=a.shift.first?'#d81b60':'#fff'}" stroke="#333" stroke-width="1.4"/>`});
+
+  const FL={dry:['—','#fff','#999'],sticky:['St','#fff3c4','#8a6d00'],creamy:['Cr','#dbeafe','#1e4f9c'],eggwhite:['EW','#b2ebf2','#00606b']};
+  const PER={spot:.25,light:.45,med:.7,heavy:1};
+  const SENS={dry:'D',sticky:'St',moist:'M',wet:'W',lube:'L'};
+  a.days.forEach(d=>{const x=d.k*COL,cx=x+COL/2,e=d.e;
+    s+=tx(cx,mid(R.cd),d.cd,`font-weight="600" ${a.next==null&&S.cycles.includes(d.date)&&d.k>0?'fill="#d81b60"':''}`);
+    s+=tx(cx,mid(R.date)-1,dm(d.date),'font-size="9" fill="#666"');
+    s+=tx(cx,mid(R.dow)-1,DOW[dow(d.date)],'font-size="10" fill="#888"');
+    if(a.shift&&d.k>=a.shift.first)s+=tx(cx,mid(R.tc),d.k-a.shift.first+1,`fill="#1e88e5" ${d.k===a.shift.confirm?'font-weight="700"':''}`);
+    if(a.peak!=null){if(d.k===a.peak)s+=tx(cx,mid(R.pc),'PK','font-weight="700" fill="#d81b60"');
+      else if(d.k>a.peak&&d.k<=a.peak+3)s+=tx(cx,mid(R.pc),d.k-a.peak,'fill="#d81b60"')}
+    if(e.sex)s+=tx(cx,mid(R.sex)+1,'♥',`font-size="14" fill="${e.protected?'#999':'#d81b60'}"`)+(e.protected?`<line x1="${cx-6}" x2="${cx+6}" y1="${R.sex.y+3}" y2="${R.sex.y+3}" stroke="#999" stroke-width="2"/>`:'');
+    if(e.period){const p=PER[e.period];s+=e.period==='spot'?`<circle cx="${cx}" cy="${R.fluid.y+R.fluid.h/2}" r="3" fill="#c62828"/>`
+      :`<circle cx="${cx}" cy="${R.fluid.y+R.fluid.h/2}" r="7" fill="#c62828" opacity="${p}"/>`}
+    else if(e.fluid){const f=FL[e.fluid];s+=`<rect x="${x+2}" y="${R.fluid.y+2}" width="${COL-4}" height="${R.fluid.h-4}" rx="3" fill="${f[1]}"/>`+tx(cx,mid(R.fluid),f[0],`font-size="10" font-weight="600" fill="${f[2]}"`)}
+    if(e.sens)s+=tx(cx,mid(R.sens),SENS[e.sens],'fill="#444"');
+    if(e.cervix)s+=tx(cx,mid(R.cervix),e.cervix,'fill="#444"');
+    if(e.ovPain)s+=tx(cx,mid(R.ovp),'×','font-size="14" fill="#444"');
+    if(d.k===a.peak)s+=tx(cx,mid(R.fert),'PK',`font-weight="700" fill="${e.fertile?'#fff':'#d81b60'}"`);
+    if(e.notes||e.supp||e.exercise)s+=tx(cx,mid(R.notes),'✎','fill="#777"');
+    (e.symptoms||[]).forEach(id=>{const r=R['sym:'+id];if(r)s+=`<rect x="${x+5}" y="${r.y+4}" width="${COL-10}" height="${r.h-8}" rx="2" fill="#f48fb1"/>`});
+    s+=`<rect data-d="${d.date}" x="${x}" y="0" width="${COL}" height="${H}" fill="transparent"/>`;
+  });
+  if(a.fertEnd!=null&&a.fertEnd<n){const x=(a.fertEnd+1)*COL;s+=`<line x1="${x}" x2="${x}" y1="${R.fert.y}" y2="${R.fert.y+R.fert.h}" stroke="#2e7d32" stroke-width="3"/>`}
+  s+='</svg>';
+  return{L,s};
+}
+
+/* ---------- main render ---------- */
+const $=id=>document.getElementById(id);
+function render(keepScroll){
+  const main=$('main');
+  if(!S.cycles.length){
+    $('title').innerHTML='Cycle Chart';$('prev').disabled=$('next').disabled=true;$('todayBtn').style.display='none';
+    main.innerHTML=`<div class="card"><h3>Let's start</h3><p class="hint">When did her current cycle start (first day of the period)?</p>
+      <input type="date" id="firstDay" value="${today()}" max="${today()}"><div style="margin-top:12px"><button class="btn pri" id="startBtn">Start charting</button></div></div>`;
+    $('startBtn').onclick=()=>{const v=$('firstDay').value;if(!v)return;S.cycles=[v];save();ci=0;render()};return;
+  }
+  $('todayBtn').style.display='';
+  if(ci<0||ci>=S.cycles.length)ci=S.cycles.length-1;
+  const a=analyze(ci),st=cycleStats();
+  $('title').innerHTML=`Cycle ${ci+1}<small>from ${nice(a.start,{day:'numeric',month:'short',year:'numeric'})}${a.len?' · '+a.len+' days':''}</small>`;
+  $('prev').disabled=ci===0;$('next').disabled=ci===S.cycles.length-1;
+  const old=document.querySelector('.scroll'),sl=old?old.scrollLeft:null;
+  const {L,s}=chartSVG(a);
+  const cdToday=a.next?null:diff(a.start,today())+1;
+  const fe=a.fertEnd!=null?`CD ${a.fertEnd+1} (${nice(a.days[0]?add(a.start,a.fertEnd):a.start)}) evening`
+    :(!a.shift&&a.peak==null?'Waiting for peak day & temp shift':!a.shift?'Waiting for temp shift':'Waiting for peak day');
+  main.innerHTML=`<div class="chartwrap"><div class="labels">${L}</div><div class="scroll">${s}</div></div>
+   <div class="legend"><span><span class="sw" style="background:#e91e63"></span>Fertile</span><span><span class="sw" style="background:#1e88e5"></span>Coverline / shift</span>
+   <span>♥ intercourse (grey = protected)</span><span>St Cr EW = sticky, creamy, eggwhite</span><span>Tap any day to edit</span></div>
+   <div class="card"><h3>This cycle</h3><div class="stats">
+     ${cdToday?`<div>Today<b>CD ${cdToday}</b></div>`:`<div>Cycle length<b>${a.len} days</b></div>`}
+     <div>Peak day<b>${a.peak!=null?'CD '+(a.peak+1):'–'}</b></div>
+     <div>Temp shift<b>${a.shift?'CD '+(a.shift.first+1):'–'}</b></div>
+     <div>Coverline<b>${a.coverline!=null?a.coverline.toFixed(2)+' °C':'–'}</b></div>
+     <div>Luteal phase<b>${a.luteal!=null?a.luteal+' days':a.shift?'running: '+(a.days.filter(d=>d.date<=today()).length-a.shift.first):'–'}</b></div>
+     <div>Last ${st?st.n:12} cycles<b>${st?st.short+'–'+st.long+' days':'–'}</b></div>
+     <div class="full">Rule check: fertile phase ends<b>${fe}</b>
+     <span class="hint">Later of: 3rd day after peak, or evening of the 3rd high temp (4th if the 3rd isn't 0.2 °C above coverline). A helper only — she still reads the chart herself.</span></div>
+   </div></div>`;
+  const sc=document.querySelector('.scroll');
+  if(keepScroll&&sl!=null)sc.scrollLeft=sl;
+  else{const k=a.next?0:Math.max(0,(cdToday-6)*COL);sc.scrollLeft=k}
+  $('chartSvg').addEventListener('click',ev=>{const r=ev.target.closest('[data-d]');if(r)openDay(r.dataset.d)});
+}
+
+/* ---------- day editor ---------- */
+const chips=(k,opts,val)=>`<div class="chips" data-k="${k}">${opts.map(([v,l])=>`<button data-v="${v}" class="${val===v?'on':''}">${l}</button>`).join('')}</div>`;
+const tog=(k,l,on)=>`<button class="tog ${on?'on':''}" data-b="${k}">${l}</button>`;
+function openDay(d){cur=d;const k=cycleIndexFor(d);if(k>=0&&k!==ci){ci=k;render()}renderDay();$('daySheet').classList.add('open')}
+function closeDay(){$('daySheet').classList.remove('open');render(true)}
+function renderDay(){
+  const e=S.entries[cur]||{},k=cycleIndexFor(cur),cd=k>=0?diff(S.cycles[k],cur)+1:null;
+  $('dayPanel').innerHTML=`<div class="phead"><button class="ib" data-nav="-1">‹</button><h2>${nice(cur)}<small>${cd?'Cycle day '+cd:'Before first cycle'}${cur===today()?' · today':''}</small></h2><button class="ib" data-nav="1">›</button><button class="btn pri" id="done">Done</button></div>
+  <div class="sec"><label>Waking temperature (°C)</label><div class="temprow">
+    <button class="step" data-step="-1">−</button><input type="text" inputmode="decimal" id="temp" placeholder="36.50" value="${e.temp!=null?e.temp.toFixed(2):''}"><button class="step" data-step="1">+</button>
+    <input type="time" id="time" value="${e.time||''}"></div>
+    <div class="row" style="margin-top:8px">${tog('tempOff','Disturbed (ignore temp)',e.tempOff)}</div></div>
+  <div class="sec"><label>Period</label>${chips('period',[['spot','Spotting'],['light','Light'],['med','Medium'],['heavy','Heavy']],e.period)}
+    <div class="row" style="margin-top:8px">${tog('__cycle','Day 1 of a new cycle',S.cycles.includes(cur))}</div></div>
+  <div class="sec"><label>Cervical fluid</label>${chips('fluid',[['dry','Dry / none'],['sticky','Sticky'],['creamy','Creamy'],['eggwhite','Eggwhite']],e.fluid)}</div>
+  <div class="sec"><label>Vaginal sensation</label>${chips('sens',[['dry','Dry'],['sticky','Sticky'],['moist','Moist'],['wet','Wet'],['lube','Lube']],e.sens)}</div>
+  <div class="sec"><label>Cervix</label>${chips('cervix',[['F','Firm'],['M','Medium'],['S','Soft']],e.cervix)}</div>
+  <div class="sec"><label>Day markers</label><div class="chips">${tog('peak','Peak day',e.peak)}${tog('fertile','Fertile day',e.fertile)}${tog('ovPain','Ovulatory pain',e.ovPain)}</div></div>
+  <div class="sec"><label>Intercourse</label><div class="chips">${tog('sex','Intercourse',e.sex)}${tog('protected','Birth control used',e.protected)}</div></div>
+  <div class="sec"><label>Symptoms</label><div class="chips" data-multi="symptoms">${S.symptoms.map(s=>`<button data-v="${s.id}" class="${(e.symptoms||[]).includes(s.id)?'on':''}">${esc(s.label)}</button>`).join('')}</div></div>
+  <div class="sec"><label>Herbs, vitamins, supplements</label><input class="txt" data-t="supp" value="${esc(e.supp||'')}"></div>
+  <div class="sec"><label>Exercise</label><input class="txt" data-t="exercise" value="${esc(e.exercise||'')}"></div>
+  <div class="sec"><label>Notes / fluid description</label><textarea class="txt" rows="3" data-t="notes">${esc(e.notes||'')}</textarea></div>
+  <div class="sec row"><button class="btn danger" id="clearDay">Clear this day</button></div>`;
+}
+function setF(k,v){const e=S.entries[cur]||(S.entries[cur]={});
+  if(v===''||v===false||v==null||(Array.isArray(v)&&!v.length))delete e[k];else e[k]=v;
+  if(!Object.keys(e).length)delete S.entries[cur];save()}
+function lastTemp(){const ds=Object.keys(S.entries).filter(d=>d<=cur&&S.entries[d].temp!=null).sort();return ds.length?S.entries[ds[ds.length-1]].temp:36.5}
+$('dayPanel').addEventListener('click',ev=>{
+  const t=ev.target;
+  if(t.id==='done')return closeDay();
+  if(t.dataset.nav){cur=add(cur,+t.dataset.nav);const k=cycleIndexFor(cur);if(k>=0&&k!==ci)ci=k;renderDay();return}
+  if(t.dataset.step){const e=S.entries[cur]||{};let v=e.temp!=null?e.temp:lastTemp();v=Math.round((v+ +t.dataset.step*.05)*100)/100;
+    setF('temp',v);if(!(S.entries[cur]||{}).time)setF('time',S.defaultTime);renderDay();return}
+  if(t.id==='clearDay'){ask('Clear everything entered for this day?').then(ok=>{if(ok){delete S.entries[cur];save();renderDay()}});return}
+  const ch=t.closest('.chips[data-k]');if(ch&&t.dataset.v!=null){const e=S.entries[cur]||{};setF(ch.dataset.k,e[ch.dataset.k]===t.dataset.v?'':t.dataset.v);renderDay();return}
+  const mu=t.closest('.chips[data-multi]');if(mu&&t.dataset.v!=null){const e=S.entries[cur]||{};let a=(e.symptoms||[]).slice();const i=a.indexOf(t.dataset.v);i>=0?a.splice(i,1):a.push(t.dataset.v);setF('symptoms',a);renderDay();return}
+  if(t.dataset.b){
+    if(t.dataset.b==='__cycle'){const i=S.cycles.indexOf(cur);
+      if(i>=0){if(S.cycles.length===1)return toast('Keep at least one cycle start');S.cycles.splice(i,1)}else{S.cycles.push(cur);S.cycles.sort()}
+      save();ci=cycleIndexFor(cur);renderDay();return}
+    if(t.dataset.b==='peak'&&!(S.entries[cur]||{}).peak){ // only one peak per cycle
+      const k=cycleIndexFor(cur);if(k>=0){const a=analyze(k);a.days.forEach(d=>{if(d.e.peak&&d.date!==cur)delete S.entries[d.date].peak})}}
+    const e=S.entries[cur]||{};setF(t.dataset.b,!e[t.dataset.b]);renderDay();return}
+});
+$('dayPanel').addEventListener('change',ev=>{const t=ev.target;
+  if(t.id==='temp'){const v=parseFloat(t.value.replace(',','.'));if(isNaN(v)||v<34||v>42){setF('temp',null);t.value=''}else{setF('temp',Math.round(v*100)/100);if(!(S.entries[cur]||{}).time){setF('time',S.defaultTime);renderDay()}}}
+  else if(t.id==='time')setF('time',t.value);
+  else if(t.dataset.t)setF(t.dataset.t,t.value.trim());
+});
+$('daySheet').addEventListener('click',ev=>{if(ev.target.id==='daySheet')closeDay()});
+
+/* ---------- settings ---------- */
+function renderSet(){
+  $('setPanel').innerHTML=`<div class="phead"><h2>Settings</h2><button class="btn pri" id="setDone">Done</button></div>
+  <div class="sec"><label>Usual time temp is taken</label><input type="time" id="defTime" value="${S.defaultTime}"></div>
+  <div class="sec"><label>Symptom rows</label>${S.symptoms.map(s=>`<div class="symrow"><span>${esc(s.label)}</span><button class="ib" data-rm="${s.id}">×</button></div>`).join('')}
+   <div class="row" style="margin-top:8px"><input class="txt" id="newSym" placeholder="e.g. Moodiness" style="flex:1"><button class="btn" id="addSym">Add</button></div></div>
+  <div class="sec"><label>Backup</label><p class="hint">Everything is saved only on this phone. Export a backup now and then.</p>
+   <div class="row"><button class="btn" id="exp">Export backup</button><label class="btn" style="margin:0">Import backup<input type="file" accept="application/json,.json" id="imp" hidden></label></div></div>
+  <div class="sec"><button class="btn danger" id="wipe">Delete all data</button></div>`;
+}
+$('gear').onclick=()=>{renderSet();$('setSheet').classList.add('open')};
+$('setPanel').addEventListener('click',ev=>{const t=ev.target;
+  if(t.id==='setDone'){$('setSheet').classList.remove('open');render(true)}
+  if(t.dataset.rm){const id=t.dataset.rm;ask('Remove this symptom row?').then(ok=>{if(ok){S.symptoms=S.symptoms.filter(s=>s.id!==id);save();renderSet()}})}
+  if(t.id==='addSym'){const v=$('newSym').value.trim();if(v){S.symptoms.push({id:'s'+Date.now().toString(36),label:v});save();renderSet()}}
+  if(t.id==='exp')exportData();
+  if(t.id==='wipe')ask('Delete ALL chart data on this phone? This cannot be undone.').then(ok=>{if(ok){S=clone(DEF);save();ci=-1;$('setSheet').classList.remove('open');render()}})
+});
+$('setPanel').addEventListener('change',ev=>{const t=ev.target;
+  if(t.id==='defTime'){S.defaultTime=t.value||'08:00';save()}
+  if(t.id==='imp'&&t.files[0]){const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.entries||!d.cycles)throw 0;
+    ask('Replace current data with this backup?').then(ok=>{if(ok){S=Object.assign(clone(DEF),d);save();ci=S.cycles.length-1;toast('Backup restored');renderSet();render()}})}catch(e){toast('Not a valid backup file')}};r.readAsText(t.files[0])}
+});
+$('setSheet').addEventListener('click',ev=>{if(ev.target.id==='setSheet'){$('setSheet').classList.remove('open');render(true)}});
+async function exportData(){
+  const name=`cycle-chart-backup-${today()}.json`,blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});
+  try{const f=new File([blob],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}catch(e){if(e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+
+/* ---------- misc ---------- */
+function ask(m){return new Promise(res=>{$('askMsg').textContent=m;$('askSheet').classList.add('open');const done=v=>{$('askSheet').classList.remove('open');res(v)};$('askYes').onclick=()=>done(true);$('askNo').onclick=()=>done(false)})}
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('show'),2200)}
+$('prev').onclick=()=>{ci--;render()};$('next').onclick=()=>{ci++;render()};
+$('todayBtn').onclick=()=>openDay(today());
+render();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
