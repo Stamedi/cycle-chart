@@ -14,7 +14,7 @@ export const U = {
   tab: 'today', sel: T0, sheet: null,
   ci: null, cmode: 'curve', csel: null, col: 30, rot: false, rotAuto: false, pkey: null,
   cz: 'month', cy: +T0.slice(0, 4), cm: T0.slice(0, 7), cs: T0,
-  ex: { activity: 'Zumba', minutes: 30, intensity: 'moderate' }, exNew: false, exDirty: false,
+  ex: { activity: 'Zumba', minutes: 30, intensity: 'moderate' }, exNew: false, exDirty: false, sexI: 0, symF: null,
   lastToday: T0,
 };
 

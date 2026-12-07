@@ -50,6 +50,33 @@ document.addEventListener('keydown', (ev) => {
   }
 });
 
+/* swipe a sheet down to close it (only when its content is scrolled to the top) */
+{
+  const panel = document.getElementById('panel');
+  let y0 = null, dy = 0;
+  panel.addEventListener('touchstart', (ev) => {
+    y0 = panel.scrollTop <= 0 && ev.touches.length === 1 ? ev.touches[0].clientY : null;
+    dy = 0;
+  }, { passive: true });
+  panel.addEventListener('touchmove', (ev) => {
+    if (y0 == null) return;
+    dy = ev.touches[0].clientY - y0;
+    if (dy < 8) { panel.style.transform = ''; return; } // let taps and upward scrolls through
+    ev.preventDefault();
+    panel.classList.add('drag');
+    panel.style.transform = `translateY(${dy}px)`;
+  }, { passive: false });
+  const end = () => {
+    if (y0 == null) return;
+    y0 = null;
+    panel.classList.remove('drag');
+    panel.style.transform = '';
+    if (dy > 90) ACT.close();
+  };
+  panel.addEventListener('touchend', end);
+  panel.addEventListener('touchcancel', () => { dy = 0; end(); });
+}
+
 /* landscape: open the paper chart full-screen when the phone is turned */
 const landscape = () => innerWidth > innerHeight && innerHeight < 520;
 let rz;

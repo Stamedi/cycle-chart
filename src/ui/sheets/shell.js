@@ -26,10 +26,14 @@ export function pills(path, opts, day, { act = 'pick', num = false, small = fals
 export const opt = (act, arg, on, title, sub, f = '') =>
   `<button class="opt ${on ? 'on' : ''}" data-act="${act}" data-arg="${arg}" ${f ? `data-f="${f}"` : ''}><b>${title}</b>${sub ? `<span>${sub}</span>` : ''}</button>`;
 
+/** On/off row with a switch, as in the design. Rows go inside <div class="swl">. */
+export const swRow = (act, arg, on, title, sub = '') =>
+  `<button class="swr" role="switch" aria-checked="${!!on}" data-act="${act}" data-arg="${arg}"><span class="t"><b>${title}</b>${sub ? `<span>${sub}</span>` : ''}</span><span class="tg" aria-hidden="true"></span></button>`;
+
 export function sheetHTML() {
   const d = U.sel, e = E(d), cd = cdOf(d), m = SHEETS[U.sheet];
   if (!m) return '';
   return `<div class="grab"></div><div class="phead"><h2 class="disp">${m.title}<small>${nice(d)}${cd ? ' · CD ' + cd : ''}</small></h2><button class="round sm" data-act="close" aria-label="Close">×</button></div>
   ${m.body(e, d)}
-  <div class="pfoot"><button class="btn pri block" data-act="close">Save</button></div>`;
+  <div class="pfoot">${m.foot ? m.foot(e, d) : ''}<button class="btn pri block" data-act="close">Save</button></div>`;
 }

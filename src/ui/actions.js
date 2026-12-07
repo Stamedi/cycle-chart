@@ -1,9 +1,10 @@
 // Everything a tap can do. Buttons carry data-act="<name>" and data-arg.
-import { today } from '../logic/dates.js';
+import { today, nice } from '../logic/dates.js';
+import { otherPeak, suggestNewCycle } from '../logic/rules.js';
 import { defaultState, SYMPTOM_COLORS } from '../data/schema.js';
 import { parseBackup, summarize, exportFile } from '../data/backup.js';
-import { ctx, U, E, A, cycleIndexFor, edit, setField, save, saveUI } from './ctx.js';
-import { $, getPath } from './util.js';
+import { ctx, U, E, cdOf, cycleIndexFor, edit, setField, save, saveUI } from './ctx.js';
+import { $, getPath, setPath } from './util.js';
 import { ask, toast } from './dialogs.js';
 import { render, go } from './render.js';
 
@@ -24,7 +25,7 @@ export const ACT = {
   },
   tab: (v) => go(v),
   sel(v) { U.sel = v; render(); },
-  open(v) { U.sheet = v; U.exNew = false; U.exDirty = false; render(); },
+  open(v) { U.sheet = v; U.exNew = false; U.exDirty = false; U.sexI = 0; U.symF = null; render(); },
   close() {
     if (U.sheet === 'ex' && U.exDirty) return ACT.exAdd(null, null, true);
     U.sheet = null;
@@ -41,34 +42,63 @@ export const ACT = {
 
   /* generic fields */
   toggle(v) {
-    const e = E(U.sel);
+    const d = U.sel, e = E(d);
     if (v === 'peak' && !e.peak) {
-      // only one peak day per cycle
-      const k = cycleIndexFor(U.sel);
-      if (k >= 0) A(k).days.forEach((d) => { if (d.e.peak && d.date !== U.sel) edit((day) => { delete day.peak; }, d.date); });
+      // only one peak day per cycle: moving it needs her OK
+      const o = otherPeak(ctx.S, d);
+      if (o) {
+        return ask(`${nice(o)} (CD ${cdOf(o)}) is already the peak day of this cycle. Make ${nice(d)} (CD ${cdOf(d)}) the peak day instead?`, 'Move peak').then((ok) => {
+          if (!ok) return;
+          edit((day) => { delete day.peak; }, o);
+          setField('peak', true, d);
+          render();
+        });
+      }
     }
     setField(v, !e[v]);
     render();
   },
   pick(v, t) {
-    const path = t.dataset.f, val = t.dataset.num ? Number(v) : v;
-    const cur = getPath(E(U.sel), path);
-    setField(path, cur != null && String(cur) === String(val) ? '' : val);
+    const d = U.sel, path = t.dataset.f, val = t.dataset.num ? Number(v) : v;
+    const cur = getPath(E(d), path);
+    const next = cur != null && String(cur) === String(val) ? '' : val;
+    edit((day) => {
+      setPath(day, path, next);
+      // stretch and look only apply to creamy or eggwhite fluid
+      if (path === 'fluid' && next !== 'creamy' && next !== 'eggwhite') { delete day.fluidStretch; delete day.fluidLook; }
+    }, d);
     render();
+    if (path === 'period' && next && suggestNewCycle(ctx.S, d, next)) {
+      ask(`CD ${cdOf(d)} with ${next} flow. Is ${nice(d)} day 1 of a new cycle?`, 'Start new cycle').then((ok) => {
+        if (ok && !ctx.S.cycles.includes(d)) { ctx.S.cycles.push(d); ctx.S.cycles.sort(); save(); render(); toast('New cycle started'); }
+      });
+    }
   },
   newcycle() {
     const d = U.sel, i = ctx.S.cycles.indexOf(d);
     if (i >= 0) {
       if (ctx.S.cycles.length === 1) return toast('Keep at least one cycle start');
-      ctx.S.cycles.splice(i, 1);
-    } else { ctx.S.cycles.push(d); ctx.S.cycles.sort(); }
+      return ask(`Remove the cycle start on ${nice(d)}? This cycle will be joined to the one before it. Logged days are kept.`, 'Remove start').then((ok) => {
+        if (ok) { ctx.S.cycles.splice(ctx.S.cycles.indexOf(d), 1); save(); render(); }
+      });
+    }
+    ctx.S.cycles.push(d); ctx.S.cycles.sort();
     save();
     render();
   },
 
   /* intimacy */
-  sexyn(v) { edit((day) => { if (v === '1') { if (!(day.intimacy || []).length) day.intimacy = [{ type: 'unprotected' }]; } else delete day.intimacy; }); render(); },
-  itype(v) { edit((day) => { const x = (day.intimacy || [])[0] || {}; x.type = v; day.intimacy = [x, ...(day.intimacy || []).slice(1)]; }); render(); },
+  sexyn(v) {
+    if (v === '1') { if (!(E(U.sel).intimacy || []).length) { setField('intimacy', [{ type: 'unprotected' }]); U.sexI = 0; } render(); return; }
+    const n = (E(U.sel).intimacy || []).length;
+    const clear = () => { setField('intimacy', null); U.sexI = 0; render(); };
+    if (n > 1) ask(`Remove all ${n} entries for this day?`, 'Remove').then((ok) => ok && clear());
+    else clear();
+  },
+  itype(v) { edit((day) => { const l = day.intimacy || [{}]; const i = Math.min(U.sexI, l.length - 1); l[i] = { ...l[i], type: v }; day.intimacy = l; }); render(); },
+  sexAdd() { edit((day) => { day.intimacy = [...(day.intimacy || []), { type: 'unprotected' }]; U.sexI = day.intimacy.length - 1; }); render(); },
+  sexSel(v) { U.sexI = +v; render(); },
+  sexDel(v) { edit((day) => { day.intimacy = (day.intimacy || []).filter((_, i) => i !== +v); }); U.sexI = 0; render(); },
 
   /* exercise */
   exType(v) { U.ex.activity = v; U.exDirty = true; render(); },
@@ -94,10 +124,15 @@ export const ACT = {
   exDel(v) { edit((day) => { day.exercise = (day.exercise || []).filter((_, i) => i !== +v); }); render(); },
 
   /* symptoms */
-  msym(v) { edit((day) => { const s = { ...(day.symptoms || {}) }; if (v in s) delete s[v]; else s[v] = {}; day.symptoms = s; }); render(); },
+  msym(v) {
+    edit((day) => { const s = { ...(day.symptoms || {}) }; if (v in s) { delete s[v]; if (U.symF === v) U.symF = null; } else { s[v] = {}; U.symF = v; } day.symptoms = s; });
+    render();
+  },
+  symF(v) { U.symF = v; render(); },
+  symEdit() { go('set'); },
   sev(v, t) {
     const id = t.dataset.f;
-    edit((day) => { const s = { ...(day.symptoms || {}) }; const cur = s[id] || {}; s[id] = cur.level === v ? {} : { ...cur, level: v }; day.symptoms = s; });
+    edit((day) => { const s = { ...(day.symptoms || {}) }; const cur = s[id] || {}; s[id] = { ...cur, level: cur.level === v ? undefined : v }; if (!s[id].level) delete s[id].level; day.symptoms = s; });
     render();
   },
   symAdd() {
@@ -106,6 +141,7 @@ export const ACT = {
     const list = ctx.S.settings.symptoms, id = newId();
     list.push({ id, label: v, color: SYMPTOM_COLORS[list.length % SYMPTOM_COLORS.length], hidden: false });
     edit((day) => { day.symptoms = { ...(day.symptoms || {}), [id]: {} }; });
+    U.symF = id;
     render();
   },
 

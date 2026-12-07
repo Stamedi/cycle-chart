@@ -13,6 +13,8 @@ export const TILES = [
   { id: 'peak', l: 'Peak / fertile', c: '#F06292' }, { id: 'notes', l: 'Notes', c: '#6B5870' },
 ];
 
+const TIME = { morning: 'morning', day: 'daytime', evening: 'evening' };
+
 /** Short summary for a tile, or null when nothing is logged. */
 export function tileVal(id, e, d) {
   switch (id) {
@@ -20,23 +22,34 @@ export function tileVal(id, e, d) {
       const st = ctx.S.cycles.includes(d);
       return e.period ? LBL.period[e.period] + (st ? ' · day 1' : '') : st ? 'Day 1' : null;
     }
-    case 'fluid':
-      return e.fluid || e.sensation ? (e.fluid ? LBL.fluid[e.fluid] : '–') + ' · ' + (e.sensation ? LBL.sensation[e.sensation].toLowerCase() : '–') : null;
+    case 'fluid': {
+      if (!e.fluid && !e.sensation) return null;
+      const st = e.fluidStretch != null ? ['<1″', '1″', '2″', '3″+'][e.fluidStretch] : null;
+      return [e.fluid ? LBL.fluid[e.fluid] : '–', st, e.fluidLook, e.sensation ? LBL.sensation[e.sensation].toLowerCase() : '–'].filter(Boolean).join(' · ');
+    }
     case 'ex': {
       const l = e.exercise || [];
       return l.length ? l[0].activity + (l[0].minutes ? ' · ' + l[0].minutes + ' min' : '') + (l.length > 1 ? ' +' + (l.length - 1) : '') : null;
     }
     case 'cervix': {
       const c = e.cervix || {};
-      return c.firmness ? LBL.firmness[c.firmness] : c.height ? LBL.height[c.height] : c.opening ? LBL.opening[c.opening] : null;
+      const p = [c.firmness && LBL.firmness[c.firmness], c.height && LBL.height[c.height], c.opening && LBL.opening[c.opening]].filter(Boolean);
+      return p.length ? p.map((x, i) => (i ? x.toLowerCase() : x)).join(' · ') : null;
     }
-    case 'sex': return hadSex(e) ? LBL.intimacy[e.intimacy[0].type] || 'Yes' : null;
-    case 'sym': { const ids = Object.keys(e.symptoms || {}); return ids.length ? ids.map(symLabel).join(', ') : null; }
+    case 'sex': {
+      if (!hadSex(e)) return null;
+      const l = e.intimacy, x = l[0], t = LBL.intimacy[x.type] || 'Yes';
+      return l.length > 1 ? `${t} +${l.length - 1}` : t + (x.time ? ' · ' + TIME[x.time] : '');
+    }
+    case 'sym': {
+      const s = e.symptoms || {}, ids = Object.keys(s);
+      return ids.length ? ids.map((id) => symLabel(id) + (s[id].level ? ` (${LBL.level[s[id].level].toLowerCase()})` : '')).join(', ') : null;
+    }
     case 'peak': {
       const p = [e.peak && 'Peak day', e.fertile && 'Fertile', e.ovulatoryPain && 'Ov. pain'].filter(Boolean);
       return p.length ? p.join(' · ') : null;
     }
-    case 'notes': return e.notes || (e.noteTags || []).map(tagLabel).join(', ') || e.supplements || null;
+    case 'notes': return [(e.noteTags || []).map(tagLabel).join(', '), e.notes, e.supplements].filter(Boolean).join(' · ') || null;
   }
   return null;
 }
@@ -84,9 +97,15 @@ export function vToday() {
   let status;
   if (e.tempDisturbed) status = '<span style="color:var(--mut)">Disturbed: left out of the rules and the line</span>';
   else if (e.temp != null && a && a.coverline != null) status = e.temp > a.coverline ? `<span style="color:var(--blue)">Above coverline ${a.coverline.toFixed(2)}</span>` : `<span style="color:var(--per)">Under coverline ${a.coverline.toFixed(2)}</span>`;
-  else if (e.temp != null && prevT != null) { const df = e.temp - prevT; status = `<span style="color:var(--mut)">${Math.abs(df) < 0.001 ? 'Same as' : (df > 0 ? '+' : '−') + Math.abs(df).toFixed(2) + ' vs'} last reading</span>`; }
   else if (e.temp == null) status = '<span style="color:var(--mut)">No temperature yet – tap + to add, or type it</span>';
-  else status = '';
+  else {
+    // no coverline yet: say what the rule is waiting for
+    const n = a ? a.days.filter((x) => x.k < dk && validTemp(x.e) != null).length : 0;
+    const wait = !a ? '' : n < 6 ? `${n} of 6 temps before a shift can show` : 'No shift yet';
+    const df = prevT != null ? e.temp - prevT : null;
+    const vs = df == null ? '' : `${Math.abs(df) < 0.001 ? 'Same as' : (df > 0 ? '+' : '−') + Math.abs(df).toFixed(2) + ' vs'} last`;
+    status = `<span style="color:var(--mut)">${[vs, wait].filter(Boolean).join(' · ')}</span>`;
+  }
 
   const temp = `<div class="card" style="display:flex;flex-direction:column;gap:14px">
     <div class="between"><span style="font-size:15px;font-weight:600">Waking temperature</span><input type="time" class="timein" id="time" value="${e.time || ''}" aria-label="Time taken"></div>
