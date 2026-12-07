@@ -18,9 +18,36 @@ import { $ } from './ui/util.js';
 import { zoomStep, pinchDir, swipeDir } from './ui/gestures.js';
 
 /* ---------- events ---------- */
+/* hold − / + to keep stepping the temperature: one step on touch, then repeats after a
+   short pause and speeds up the longer it's held. The tap's own click is skipped. */
+let held = null, skipUntil = 0;
+// the click that follows a touch comes right after it lets go; skip only that one
+const stopHold = () => { if (held) { clearTimeout(held.timer); held = null; skipUntil = Date.now() + 500; } };
+document.addEventListener('pointerdown', (ev) => {
+  const t = ev.target.closest('[data-act="tstep"]');
+  if (!t || ev.button > 0) return;
+  stopHold();
+  const v = t.dataset.arg;
+  held = { n: 0, timer: 0 };
+  ACT.tstep(v);
+  const tick = () => {
+    if (!held) return;
+    ACT.tstep(v);
+    held.n++;
+    held.timer = setTimeout(tick, held.n < 8 ? 120 : held.n < 25 ? 70 : 40);
+  };
+  held.timer = setTimeout(tick, 400);
+});
+['pointerup', 'pointercancel'].forEach((e) => document.addEventListener(e, stopHold));
+window.addEventListener('blur', stopHold);
+document.addEventListener('visibilitychange', stopHold);
+// no long-press menu on the steppers (Android)
+document.addEventListener('contextmenu', (ev) => { if (ev.target.closest('[data-act="tstep"]')) ev.preventDefault(); });
+
 document.addEventListener('click', (ev) => {
   if (ev.target.id === 'sheet') return ACT.close();
   const t = ev.target.closest('[data-act]');
+  if (t && t.dataset.act === 'tstep' && (held || Date.now() < skipUntil)) return;
   if (!t || t.disabled) return;
   const f = ACT[t.dataset.act];
   if (f) f(t.dataset.arg, t, ev);

@@ -37,7 +37,7 @@ export const ACT = {
   /* temperature */
   tstep(v) {
     const e = E(U.sel);
-    const t = Math.round(((e.temp != null ? e.temp : lastTemp()) + +v * 0.05) * 100) / 100;
+    const t = Math.min(42, Math.max(34, Math.round(((e.temp != null ? e.temp : lastTemp()) + +v * 0.05) * 100) / 100));
     edit((day) => { day.temp = t; if (!day.time) day.time = ctx.S.settings.defaultTime; });
     render();
   },
