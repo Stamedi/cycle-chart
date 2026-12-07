@@ -12,7 +12,7 @@ export const ctx = { S: null, AC: {} };
 const T0 = today();
 export const U = {
   tab: 'today', sel: T0, sheet: null,
-  ci: null, cmode: 'curve', csel: null, col: 30, rot: false, rotAuto: false, pkey: null,
+  ci: null, cmode: 'curve', csel: null, col: 30, prange: '2w', pcol: 24, rot: false, rotAuto: false, pkey: null,
   cz: 'month', cy: +T0.slice(0, 4), cm: T0.slice(0, 7), cs: T0,
   ex: { activity: 'Zumba', minutes: 30, intensity: 'moderate' }, exNew: false, exDirty: false, sexI: 0, symF: null,
   lastToday: T0,
@@ -24,9 +24,10 @@ try {
   if (p.cmode) U.cmode = p.cmode;
   if (p.cz) U.cz = p.cz;
   if (p.col) U.col = p.col;
+  if (p.prange) U.prange = p.prange;
 } catch { /* ignore */ }
 export const saveUI = () => {
-  try { localStorage.setItem(UI_KEY, JSON.stringify({ cmode: U.cmode, cz: U.cz, col: U.col })); } catch { /* ignore */ }
+  try { localStorage.setItem(UI_KEY, JSON.stringify({ cmode: U.cmode, cz: U.cz, col: U.col, prange: U.prange })); } catch { /* ignore */ }
 };
 
 /* ---------- reads ---------- */

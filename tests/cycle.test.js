@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { analyze, findShift, cycleStats, peakCount, tempCount, cycleIndexFor, cycleDay, validTemp } from '../src/logic/cycle.js';
+import { analyze, findShift, cycleStats, peakCount, tempCount, cycleIndexFor, cycleDay, validTemp, fertEndReason, fertEndWaiting } from '../src/logic/cycle.js';
 import { add } from '../src/logic/dates.js';
 
 /** Build a v2 state with one cycle starting `start` and temps from CD 1. */
@@ -34,6 +34,11 @@ describe('cycle 16 (brief test case)', () => {
   it('reports a 14-day luteal phase for a 32-day cycle', () => {
     expect(a.len).toBe(32);
     expect(a.luteal).toBe(14);
+  });
+  it('says the 4th high set the fertile-phase end', () => {
+    expect(a.shift.nth).toBe(4);
+    expect(fertEndReason(a)).toBe('4th high (later than peak +3)');
+    expect(fertEndWaiting(a)).toBe(null);
   });
   it('numbers temp count from the first high and peak count 1-2-3 after peak', () => {
     expect(tempCount(a, 18)).toBe(1);
@@ -136,5 +141,23 @@ describe('cycles', () => {
     expect(a.days.length).toBe(35);
     expect(a.len).toBe(null);
     expect(a.luteal).toBe(null);
+  });
+});
+
+describe('fertile-phase end wording', () => {
+  const start = '2026-11-06';
+  it('names peak +3 when it comes later than the confirmation', () => {
+    const a = analyze(cycleState(CYCLE16, { start, peakCd: 21 }), 0, '2026-12-08');
+    expect(a.fertEnd + 1).toBe(24);
+    expect(fertEndReason(a)).toBe('peak +3 (later than the 4th high)');
+  });
+  it('notes when both fall on the same day', () => {
+    const a = analyze(cycleState(CYCLE16, { start, peakCd: 19 }), 0, '2026-12-08');
+    expect(fertEndReason(a)).toBe('peak +3 and 4th high on the same day');
+  });
+  it('says what it is waiting for', () => {
+    expect(fertEndWaiting(analyze(cycleState(CYCLE16.slice(0, 15), { start }), 0, '2026-11-20'))).toBe('peak day and temperature shift');
+    expect(fertEndWaiting(analyze(cycleState(CYCLE16.slice(0, 15), { start, peakCd: 12 }), 0, '2026-11-20'))).toBe('temperature shift');
+    expect(fertEndWaiting(analyze(cycleState(CYCLE16, { start }), 0, '2026-12-08'))).toBe('peak day');
   });
 });

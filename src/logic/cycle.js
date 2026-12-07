@@ -24,7 +24,7 @@ export function cycleDay(cycles, date) {
  * Confirmed on the 3rd consecutive high if it is at least 0.2 °C above the
  * highest of the 6, otherwise on the 4th high. A temp at or below that highest
  * value ends the run.
- * Returns { shift: {first, confirm} | null, coverline: number | null } with
+ * Returns { shift: {first, confirm, nth} | null, coverline: number | null } with
  * 0-based indexes into temps.
  */
 export function findShift(temps) {
@@ -41,8 +41,8 @@ export function findShift(temps) {
       if (temps[j] == null) { j++; continue; }
       if (temps[j] > base) { highs.push(j); j++; } else break;
     }
-    if (highs.length >= 3 && temps[highs[2]] >= base + 0.2 - 1e-9) return { shift: { first: k, confirm: highs[2] }, coverline: round2(base + 0.05) };
-    if (highs.length >= 4) return { shift: { first: k, confirm: highs[3] }, coverline: round2(base + 0.05) };
+    if (highs.length >= 3 && temps[highs[2]] >= base + 0.2 - 1e-9) return { shift: { first: k, confirm: highs[2], nth: 3 }, coverline: round2(base + 0.05) };
+    if (highs.length >= 4) return { shift: { first: k, confirm: highs[3], nth: 4 }, coverline: round2(base + 0.05) };
   }
   return { shift: null, coverline: null };
 }
@@ -82,6 +82,25 @@ export function cycleStats(cycles) {
   for (let i = 0; i < cycles.length - 1; i++) L.push(diff(cycles[i], cycles[i + 1]));
   const last = L.slice(-12);
   return last.length ? { short: Math.min(...last), long: Math.max(...last), n: last.length, lengths: L } : null;
+}
+
+/**
+ * Which rule set the end of the fertile phase, in words, or null when it
+ * isn't known yet. The end is the later of the confirmation day and peak + 3.
+ */
+export function fertEndReason(a) {
+  if (a.fertEnd == null) return null;
+  const high = a.shift.nth === 3 ? '3rd high' : '4th high';
+  const byPeak = a.peak + 3, byShift = a.shift.confirm;
+  if (byPeak === byShift) return `peak +3 and ${high} on the same day`;
+  return byPeak > byShift ? `peak +3 (later than the ${high})` : `${high} (later than peak +3)`;
+}
+
+/** What the fertile-phase end is still waiting for, or null when known. */
+export function fertEndWaiting(a) {
+  if (a.fertEnd != null) return null;
+  if (!a.shift && a.peak == null) return 'peak day and temperature shift';
+  return !a.shift ? 'temperature shift' : 'peak day';
 }
 
 /** Peak count for day index k: 'PK', 1, 2, 3 or null. */

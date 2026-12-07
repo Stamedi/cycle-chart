@@ -1,5 +1,5 @@
 import { today, add, diff, nice, short } from '../../logic/dates.js';
-import { cycleStats } from '../../logic/cycle.js';
+import { cycleStats, fertEndReason, fertEndWaiting } from '../../logic/cycle.js';
 import { ctx, U, E, A } from '../ctx.js';
 import { svgI, IC } from '../icons.js';
 import { curveDays, curveSVG, marksSVG, symSVG, FLC } from '../components/curve.js';
@@ -23,21 +23,35 @@ export function vChart() {
     }
     const sk = diff(a.start, U.csel), se = E(U.csel);
     const tv = se.temp == null ? 'No temperature' : se.temp.toFixed(2) + ' °C' + (se.tempDisturbed ? ' · disturbed' : a.shift && sk >= a.shift.first ? ' · high #' + (sk - a.shift.first + 1) : '');
+    const fl = Object.keys(FLC).filter((f) => days.some((x) => x.e.fluid === f && !(x.e.period && x.e.period !== 'none')));
+    const leg = [
+      '<span><span class="sw" style="background:#C2185B;border-radius:5px"></span>high temp</span>',
+      a.coverline != null ? `<span style="color:#1565C0">- - coverline ${a.coverline.toFixed(2)}</span>` : '',
+      a.shift ? `<span style="color:#C2185B">│ shift CD ${a.shift.first + 1}</span>` : '',
+      a.fert ? '<span><span class="sw" style="background:#FCE4EF"></span>fertile (your marks)</span>' : '',
+      ...fl.map((f) => `<span><span class="sw" style="background:${FLC[f]}"></span>${f}</span>`),
+    ].filter(Boolean).join('');
     h += `<div class="card" style="padding:14px 0 12px;display:flex;flex-direction:column;gap:8px">
       <button class="tipbar" data-act="cedit"><span>${nice(U.csel)} · CD ${sk + 1} ›</span><b>${tv}</b></button>
-      ${curveSVG(a, days, W, U.csel)}${marksSVG(a, days, W)}</div>
-      <div class="legend"><span><span class="sw" style="background:#C2185B;border-radius:5px"></span>high temp</span><span><span class="sw" style="background:#1565C0;height:2px;vertical-align:3px"></span>coverline${a.coverline != null ? ' ' + a.coverline.toFixed(2) : ''}</span><span><span class="sw" style="background:#FCE4EF"></span>fertile (your marks)</span>${Object.entries(FLC).map(([k, c]) => `<span><span class="sw" style="background:${c};border-radius:5px"></span>${k}</span>`).join('')}</div>
-      <div class="card"><div class="between" style="margin-bottom:8px"><h2 class="sect">Symptoms & activity</h2><button class="chipbtn" data-act="tab" data-arg="set">Edit rows</button></div>${symSVG(a, days, W - 36)}</div>`;
+      ${curveSVG(a, days, W, U.csel)}${marksSVG(a, days, W)}
+      <div class="symtab"><div class="between"><h2 class="sect" style="font-size:13px">Symptoms & activity</h2><button class="linkbtn" data-act="tab" data-arg="set">Edit rows</button></div>${symSVG(a, days, W - 32, U.csel)}</div>
+      <div class="legend" style="padding:4px 16px 0">${leg}</div></div>`;
   } else {
-    const { L, s } = paperSVG(a, U.col);
-    h += `<div class="card" style="padding:12px 0 0;overflow:hidden"><div class="between" style="padding:0 12px 12px"><span class="hint">Tap a day to edit it</span>
-      <div class="row"><button class="round sm" data-act="pzoom" data-arg="-1" aria-label="Zoom out">−</button><button class="round sm" data-act="pzoom" data-arg="1" aria-label="Zoom in">+</button><button class="round sm" data-act="rot" data-arg="1" aria-label="Rotate to landscape">${svgI(IC.rotate, '#2A1630', 20)}</button></div></div>
+    // portrait paper chart: day columns sized so the chosen range fits beside the frozen labels
+    const avail = W - 101, span = { cycle: a.days.length, '2w': 14, '1w': 7 }[U.prange] || 14;
+    U.pcol = U.prange === 'cycle' ? Math.max(6, avail / span) : Math.max(12, Math.floor(avail / span));
+    const { L, s } = paperSVG(a, U.pcol);
+    const rb = (v, t) => `<button class="pill sm ${U.prange === v ? 'on dark' : ''}" data-act="prange" data-arg="${v}" aria-pressed="${U.prange === v}">${t}</button>`;
+    h += `<div class="card" style="padding:12px 0 0;overflow:hidden">
+      <div class="between" style="padding:0 12px 10px;gap:8px"><span class="hint">Tap a day to edit it</span>
+      <div class="row" style="gap:6px;flex:none"><button class="pill sm" data-act="ptoday">Today</button><button class="round sm" data-act="rot" data-arg="1" aria-label="Rotate to landscape">${svgI(IC.rotate, '#2A1630', 20)}</button></div></div>
+      <div class="pills" style="padding:0 12px 12px;flex-wrap:nowrap">${rb('cycle', 'Whole cycle')}${rb('2w', '2 weeks')}${rb('1w', '1 week')}</div>
       <div class="chartwrap"><div class="labels">${L}</div><div class="pscroll">${s}</div></div></div>
       <div class="legend"><span>♥ intercourse (grey = protected)</span><span>St Cr EW = sticky, creamy, eggwhite</span><span>D St M W L = sensation</span><span><span class="sw" style="background:#2E7D32"></span>end of fertile phase</span><span>Turn the phone sideways for the full chart</span></div>`;
   }
   const fe = a.fertEnd != null
-    ? ['CD ' + (a.fertEnd + 1) + ', evening', 'later of peak +3 and the confirmed shift']
-    : ['Waiting', !a.shift && a.peak == null ? 'for peak day and temp shift' : !a.shift ? 'for the temp shift' : 'for the peak day'];
+    ? ['CD ' + (a.fertEnd + 1) + ', evening', fertEndReason(a)]
+    : ['Waiting', 'for the ' + fertEndWaiting(a)];
   h += `<div class="card" style="padding:6px 18px">
     <div class="stat"><span class="k">Peak day</span><span class="v">${a.peak != null ? 'CD ' + (a.peak + 1) + `<small>${nice(add(a.start, a.peak))}</small>` : '–'}</span></div>
     <div class="stat"><span class="k">Temperature shift</span><span class="v">${a.shift ? 'CD ' + (a.shift.first + 1) + `<small>confirmed CD ${a.shift.confirm + 1}</small>` : '–'}</span></div>

@@ -40,7 +40,7 @@ export function curveSVG(a, days, W, sel) {
   const si = days.findIndex((x) => x.date === sel);
   if (si >= 0) s += `<line x1="${X(si)}" x2="${X(si)}" y1="${top}" y2="${bot}" stroke="#2A1630" stroke-opacity=".25"/>`;
   if (a.coverline != null) s += `<line x1="${L}" x2="${W - R}" y1="${Y(a.coverline)}" y2="${Y(a.coverline)}" stroke="#1565C0" stroke-width="1.5" stroke-dasharray="5 4"/>`;
-  if (a.shift && a.shift.first < n) s += `<line x1="${L + cw * a.shift.first}" x2="${L + cw * a.shift.first}" y1="${top}" y2="${bot}" stroke="#1565C0" stroke-width="1.5"/>`;
+  if (a.shift && a.shift.first < n) s += `<line x1="${L + cw * a.shift.first}" x2="${L + cw * a.shift.first}" y1="${top}" y2="${bot}" stroke="#C2185B" stroke-width="1.5"/>`;
   const pts = days.filter((x) => validTemp(x.e) != null).map((x) => X(x.k) + ',' + Y(x.e.temp));
   if (pts.length > 1) s += `<polyline points="${pts.join(' ')}" fill="none" stroke="#2A1630" stroke-width="2" stroke-linejoin="round"/>`;
   const r = Math.max(2.5, Math.min(4.5, cw / 3));
@@ -48,38 +48,67 @@ export function curveSVG(a, days, W, sel) {
     if (x.e.temp == null) return;
     const cx = X(x.k), cy = Y(x.e.temp), high = a.shift && x.k >= a.shift.first;
     if (x.e.tempDisturbed) s += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#fff" stroke="#B9AAB4" stroke-dasharray="2 2"/>`;
-    else s += `<circle cx="${cx}" cy="${cy}" r="${x.date === sel ? r + 2 : r}" fill="${high ? '#C2185B' : '#2A1630'}" ${x.date === sel ? 'stroke="#fff" stroke-width="2"' : ''}/>`;
+    else {
+      const c = high ? '#C2185B' : '#2A1630';
+      s += x.date === sel
+        ? `<circle cx="${cx}" cy="${cy}" r="${r + 3}" fill="#fff" stroke="${c}" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="${c}"/>`
+        : `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${c}"/>`;
+    }
   });
   days.forEach((x) => { s += `<rect data-act="csel" data-arg="${x.date}" x="${L + cw * x.k}" y="0" width="${cw}" height="${H}" fill="transparent"/>`; });
   return s + '</svg>';
 }
 
+const HEART = 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z';
+
+/** Fluid and intimacy lanes under the curve, lined up with its day columns. */
 export function marksSVG(a, days, W) {
-  const n = days.length, L = 34, R = 10, cw = (W - L - R) / n, X = (k) => L + cw * (k + 0.5), H = 44, r = Math.max(2.5, Math.min(5, cw / 2.6));
-  let s = `<svg width="${W}" height="${H}" style="display:block" aria-hidden="true"><text x="4" y="15" font-size="10" fill="#6B5870">Fluid</text><text x="4" y="37" font-size="10" fill="#6B5870">Sex</text>`;
+  const n = days.length, L = 34, R = 10, cw = (W - L - R) / n, X = (k) => L + cw * (k + 0.5), H = 48;
+  const bw = Math.max(3, Math.min(10, cw - 2)), hs = Math.max(8, Math.min(12, cw + 2));
+  let s = `<svg width="${W}" height="${H}" style="display:block" aria-label="Fluid and intercourse by cycle day"><text x="0" y="16" font-size="10" fill="#6B5870">Fluid</text><text x="0" y="40" font-size="10" fill="#6B5870">Sex</text>`;
   days.forEach((x) => {
     const e = x.e, cx = X(x.k);
-    if (e.period && e.period !== 'none') s += `<circle cx="${cx}" cy="11" r="${e.period === 'spotting' ? r * 0.55 : r}" fill="#C62828" opacity="${PER_OP[e.period] ?? 1}"/>`;
-    else if (e.fluid) s += `<circle cx="${cx}" cy="11" r="${r}" fill="${FLC[e.fluid]}"/>`;
-    if (hadSex(e)) s += `<text x="${cx}" y="38" text-anchor="middle" font-size="${Math.min(13, cw + 3)}" fill="${unprotected(e) ? '#C2185B' : '#B9AAB4'}">♥</text>`;
+    if (e.period && e.period !== 'none') s += `<rect x="${cx - bw / 2}" y="${e.period === 'spotting' ? 9 : 5}" width="${bw}" height="${e.period === 'spotting' ? 6 : 14}" rx="3" fill="#C62828" opacity="${PER_OP[e.period] ?? 1}"/>`;
+    else if (e.fluid) s += `<rect x="${cx - bw / 2}" y="5" width="${bw}" height="14" rx="3" fill="${FLC[e.fluid]}"/>`;
+    if (hadSex(e)) {
+      const c = unprotected(e) ? '#C2185B' : '#B9AAB4';
+      s += `<svg x="${cx - hs / 2}" y="${36 - hs / 2}" width="${hs}" height="${hs}" viewBox="0 0 24 24"><path d="${HEART}" fill="${unprotected(e) ? c : 'none'}" stroke="${c}" stroke-width="2" stroke-linejoin="round"/></svg>`;
+    }
     s += `<rect data-act="csel" data-arg="${x.date}" x="${L + cw * x.k}" y="0" width="${cw}" height="${H}" fill="transparent"/>`;
   });
   return s + '</svg>';
 }
 
-export function symSVG(a, days, W) {
+const LEVEL_OP = { mild: 0.45, moderate: 0.75, strong: 1 };
+
+/**
+ * Symptoms & activity table: one row per row in the paper chart, one cell per
+ * day. Empty cells are tinted; logged cells take the row's colour, paler for
+ * milder symptoms. Tapping a cell selects that day.
+ */
+export function symSVG(a, days, W, sel) {
   const rows = [
-    { l: 'Exercise', f: (e) => (e.exercise || []).length, c: '#2E7D5B' },
-    { l: 'Notes', f: (e) => e.notes || (e.noteTags || []).length || e.supplements, c: '#6B5870' },
-    ...visibleSymptoms().map((s) => ({ l: s.label, f: (e) => symptomsOf(e).includes(s.id), c: s.color || '#D9822B' })),
+    { l: 'Exercise', f: (e) => ((e.exercise || []).length ? 1 : 0), c: '#2E7D5B' },
+    { l: 'Notes', f: (e) => (e.notes || (e.noteTags || []).length || e.supplements ? 1 : 0), c: '#6B5870' },
+    ...visibleSymptoms().map((s) => ({
+      l: s.label, c: s.color || '#D9822B',
+      f: (e) => (e.symptoms && s.id in e.symptoms ? LEVEL_OP[e.symptoms[s.id].level] || 1 : 0),
+    })),
   ];
-  const LW = 92, n = days.length, cw = (W - LW) / n, RH = 22, H = rows.length * RH + 20, r = Math.max(2, Math.min(4.5, cw / 2.6));
+  const LW = 84, n = days.length, cw = (W - LW) / n, RH = 18, top = 16, H = top + rows.length * RH + 2;
+  const g = Math.min(2, cw * 0.18), cwid = Math.max(2, cw - g), ch = 14;
   let s = `<svg width="${W}" height="${H}" style="display:block" aria-label="Symptoms and activity by cycle day">`;
-  days.forEach((x) => { if (x.k === 0 || (x.k + 1) % 5 === 0) s += `<text x="${LW + cw * (x.k + 0.5)}" y="12" text-anchor="middle" font-size="10" fill="#6B5870">${x.k + 1}</text>`; });
+  const si = days.findIndex((x) => x.date === sel);
+  if (si >= 0) s += `<rect x="${LW + cw * si}" y="${top - 2}" width="${cw}" height="${H - top + 2}" rx="3" fill="none" stroke="#2A1630" stroke-opacity=".3"/>`;
+  days.forEach((x) => { if (x.k === 0 || (x.k + 1) % 5 === 0) s += `<text x="${LW + cw * (x.k + 0.5)}" y="11" text-anchor="middle" font-size="9" fill="#6B5870">${x.k + 1}</text>`; });
   rows.forEach((rw, i) => {
-    const y = 20 + i * RH;
-    s += `<text x="0" y="${y + RH / 2 + 4}" font-size="12" fill="#2A1630">${esc(rw.l.length > 13 ? rw.l.slice(0, 12) + '.' : rw.l)}</text><line x1="0" x2="${W}" y1="${y + RH}" y2="${y + RH}" stroke="#F4ECF1"/>`;
-    days.forEach((x) => { if (rw.f(x.e)) s += `<circle cx="${LW + cw * (x.k + 0.5)}" cy="${y + RH / 2}" r="${r}" fill="${rw.c}"/>`; });
+    const y = top + i * RH;
+    s += `<text x="0" y="${y + 12}" font-size="12" fill="#2A1630">${esc(rw.l.length > 13 ? rw.l.slice(0, 12) + '.' : rw.l)}</text>`;
+    days.forEach((x) => {
+      const v = rw.f(x.e);
+      s += `<rect x="${LW + cw * x.k + g / 2}" y="${y + (RH - ch) / 2}" width="${cwid}" height="${ch}" rx="3" fill="${v ? rw.c : '#F1EAEF'}" ${v && v < 1 ? `opacity="${v}"` : ''}/>`;
+    });
   });
+  days.forEach((x) => { s += `<rect data-act="csel" data-arg="${x.date}" x="${LW + cw * x.k}" y="${top}" width="${cw}" height="${H - top}" fill="transparent"/>`; });
   return s + '</svg>';
 }

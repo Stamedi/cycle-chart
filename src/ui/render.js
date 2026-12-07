@@ -33,9 +33,14 @@ export function render() {
 
   const sc = document.querySelector('#main .pscroll');
   if (sc) {
-    const key = U.ci + '-' + U.col;
+    const key = U.ci + '-' + U.pcol;
     if (sl != null && U.pkey === key) sc.scrollLeft = sl;
-    else { const a = A(U.ci), k = a.next ? 0 : Math.max(0, diff(a.start, today()) - 5); sc.scrollLeft = k * U.col; }
+    else {
+      // a running cycle opens with today near the right edge, a finished one at CD 1
+      const a = A(U.ci), shown = Math.floor(sc.clientWidth / U.pcol);
+      const k = a.next ? 0 : Math.max(0, diff(a.start, today()) - shown + 3);
+      sc.scrollLeft = k * U.pcol;
+    }
     U.pkey = key;
   }
 }

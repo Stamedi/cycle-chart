@@ -154,6 +154,13 @@ export const ACT = {
   csel(v) { U.csel = v; render(); },
   cedit() { U.sel = U.csel > today() ? today() : U.csel; go('today'); },
   pday(v) { if (v > today()) return toast('That day is still ahead'); U.sel = v; U.rot = false; go('today'); },
+  prange(v) { U.prange = v; saveUI(); render(); },
+  ptoday() {
+    const k = cycleIndexFor(today());
+    if (k >= 0) U.ci = k;
+    U.pkey = null; // scroll back to today
+    render();
+  },
   pzoom(v) { U.col = Math.max(18, Math.min(44, U.col + +v * 6)); saveUI(); render(); },
   rot(v) { U.rot = v === '1'; U.rotAuto = false; render(); },
 
