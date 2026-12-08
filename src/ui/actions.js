@@ -103,7 +103,8 @@ export const ACT = {
   sexDel(v) { edit((day) => { day.intimacy = (day.intimacy || []).filter((_, i) => i !== +v); }); U.sexI = 0; render(); },
 
   /* exercise */
-  exType(v) { U.ex.activity = v; U.exDirty = true; render(); },
+  // tapping the selected activity again unselects it, so nothing gets added by mistake
+  exType(v) { U.ex.activity = U.ex.activity === v ? null : v; U.exDirty = !!U.ex.activity; render(); },
   exMin(v) { U.ex.minutes = Math.max(5, Math.min(300, U.ex.minutes + +v)); U.exDirty = true; render(); },
   exInt(v) { U.ex.intensity = v; U.exDirty = true; render(); },
   exNew() { U.exNew = true; render(); setTimeout(() => { const i = $('newAct'); if (i) i.focus(); }, 50); },
@@ -116,6 +117,7 @@ export const ACT = {
     render();
   },
   exAdd(v, t, closing) {
+    if (!U.ex.activity) { U.exDirty = false; if (closing) U.sheet = null; return render(); }
     const x = { activity: U.ex.activity, minutes: U.ex.minutes, intensity: U.ex.intensity };
     edit((day) => { day.exercise = [...(day.exercise || []), x]; });
     toast(x.activity + ' saved');

@@ -11,7 +11,8 @@ export const IC = {
   calSm: P('M4 7h16M7 3v4M17 3v4M5 5h14v15H5z'),
   left: P('M15 6l-6 6 6 6'),
   right: P('M9 6l6 6-6 6'),
-  rotate: P('M4 4v6h6') + P('M20 20a9 9 0 0 1-15.5-9.5L4 10') + '<rect x="12" y="3" width="8" height="12" rx="1.5"/>',
+  // a portrait phone with a turn arrow, kept inside the 24×24 box
+  rotate: '<rect x="3" y="8" width="9" height="13" rx="1.5"/>' + P('M13 3.5a7.5 7.5 0 0 1 7.5 7.5') + P('M18 8.5l2.5 2.5L23 8.5'),
   period: P('M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z'),
   fluid: P('M3 12c2-3 4-3 6 0s4 3 6 0 4-3 6 0'),
   ex: '<circle cx="15" cy="4.5" r="2"/>' + P('M7 21l3.5-6 3 2.5V21M5 11l3.5-3.5h5L17 11l3 1'),

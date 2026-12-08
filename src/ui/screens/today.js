@@ -115,7 +115,7 @@ export function vToday() {
     <div class="between"><span style="font-size:15px;font-weight:600">Waking temperature</span><input type="time" class="timein" id="time" value="${e.time || ''}" aria-label="Time taken"></div>
     <div class="between" style="align-items:center"><div><div class="tbig"><input type="text" inputmode="decimal" id="temp" placeholder="--.--" value="${e.temp != null ? e.temp.toFixed(2) : ''}" aria-label="Temperature in °C"><span class="u">°C</span></div>
       <div style="font-size:13px;margin-top:6px;font-weight:600">${status}</div></div>${spark(d, a && a.coverline)}</div>
-    <div class="row"><button class="step" data-act="tstep" data-arg="-1" aria-label="Lower by 0.05">−</button><button class="step" data-act="tstep" data-arg="1" aria-label="Raise by 0.05">+</button><button class="tog ${e.tempDisturbed ? 'on' : ''}" data-act="toggle" data-arg="tempDisturbed">Disturbed night</button></div></div>`;
+    <div class="row"><button class="step" data-act="tstep" data-hold data-arg="-1" aria-label="Lower by 0.05">−</button><button class="step" data-act="tstep" data-hold data-arg="1" aria-label="Raise by 0.05">+</button><button class="tog ${e.tempDisturbed ? 'on' : ''}" data-act="toggle" data-arg="tempDisturbed">Disturbed night</button></div></div>`;
 
   const logged = TILES.filter((t) => tileVal(t.id, e, d) != null).length;
   const tiles = TILES.map((t) => {
@@ -126,7 +126,7 @@ export function vToday() {
   // gentle cards: install from Safari, backup reminder
   const install = showInstallCard({ standalone: navigator.standalone, dismissed: U.installDismissed })
     ? `<div class="card notice"><div class="between" style="align-items:flex-start;gap:8px"><h2 class="sect" style="font-size:16px">Add Cycle Chart to your Home Screen</h2><button class="x" data-act="installHide" aria-label="Dismiss">×</button></div>
-      <p class="hint" style="margin:6px 0 0">In Safari, tap <b>Share</b> <span aria-hidden="true">⎋</span> then <b>Add to Home Screen</b>. Open it from there from now on.</p>
+      <p class="hint" style="margin:6px 0 0">In Safari, tap <b>Share</b> <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M8 11H6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-2"/></svg> then <b>Add to Home Screen</b>. Open it from there from now on.</p>
       <p class="hint" style="margin:6px 0 0">Why: Safari can delete a website's data after 7 days without a visit. Apps on the Home Screen are kept.</p></div>` : '';
   const due = backupDue({ lastBackupAt: ctx.S.settings.lastBackupAt, daysLogged: Object.keys(ctx.S.days).length, now: Date.now(), snoozedUntil: U.backupSnooze });
   const backup = due && d === T0

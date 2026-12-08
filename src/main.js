@@ -15,24 +15,26 @@ import { ACT, importFile } from './ui/actions.js';
 import { render } from './ui/render.js';
 import { toast } from './ui/dialogs.js';
 import { $ } from './ui/util.js';
+import { addLabel as exAddLabel } from './ui/sheets/exercise.js';
 import { zoomStep, pinchDir, swipeDir } from './ui/gestures.js';
 
 /* ---------- events ---------- */
-/* hold − / + to keep stepping the temperature: one step on touch, then repeats after a
-   short pause and speeds up the longer it's held. The tap's own click is skipped. */
+/* hold a stepper (− / + with data-hold: temperature, exercise minutes) to keep stepping:
+   one step on touch, then repeats after a short pause and speeds up the longer it's held.
+   The tap's own click is skipped. */
 let held = null, skipUntil = 0;
 // the click that follows a touch comes right after it lets go; skip only that one
 const stopHold = () => { if (held) { clearTimeout(held.timer); held = null; skipUntil = Date.now() + 500; } };
 document.addEventListener('pointerdown', (ev) => {
-  const t = ev.target.closest('[data-act="tstep"]');
+  const t = ev.target.closest('[data-hold]');
   if (!t || ev.button > 0) return;
   stopHold();
-  const v = t.dataset.arg;
+  const f = ACT[t.dataset.act], v = t.dataset.arg;
   held = { n: 0, timer: 0 };
-  ACT.tstep(v);
+  f(v);
   const tick = () => {
     if (!held) return;
-    ACT.tstep(v);
+    f(v);
     held.n++;
     held.timer = setTimeout(tick, held.n < 8 ? 120 : held.n < 25 ? 70 : 40);
   };
@@ -42,19 +44,35 @@ document.addEventListener('pointerdown', (ev) => {
 window.addEventListener('blur', stopHold);
 document.addEventListener('visibilitychange', stopHold);
 // no long-press menu on the steppers (Android)
-document.addEventListener('contextmenu', (ev) => { if (ev.target.closest('[data-act="tstep"]')) ev.preventDefault(); });
+document.addEventListener('contextmenu', (ev) => { if (ev.target.closest('[data-hold]')) ev.preventDefault(); });
 
 document.addEventListener('click', (ev) => {
   if (ev.target.id === 'sheet') return ACT.close();
   const t = ev.target.closest('[data-act]');
-  if (t && t.dataset.act === 'tstep' && (held || Date.now() < skipUntil)) return;
+  if (t && t.hasAttribute('data-hold') && (held || Date.now() < skipUntil)) return;
   if (!t || t.disabled) return;
   const f = ACT[t.dataset.act];
   if (f) f(t.dataset.arg, t, ev);
 });
 
+// tapping the minutes selects the number, so typing replaces it
+document.addEventListener('focusin', (ev) => {
+  const t = ev.target;
+  if (t.id === 'exMinIn') setTimeout(() => t.setSelectionRange(0, t.value.length), 0);
+});
+
+// exercise minutes typed in: keep the sheet as it is (no redraw) so a tap on Save isn't lost
+document.addEventListener('input', (ev) => {
+  if (ev.target.id !== 'exMinIn') return;
+  const n = parseInt(ev.target.value.replace(/\D/g, ''), 10);
+  if (n >= 1) { U.ex.minutes = Math.min(300, n); U.exDirty = !!U.ex.activity; }
+  const b = $('exAddBtn');
+  if (b) b.textContent = exAddLabel();
+});
+
 document.addEventListener('change', (ev) => {
   const t = ev.target;
+  if (t.id === 'exMinIn') { t.value = U.ex.minutes; return; }
   if (t.id === 'temp') {
     const v = parseFloat(t.value.replace(',', '.'));
     if (isNaN(v) || v < 34 || v > 42) {
@@ -72,7 +90,7 @@ document.addEventListener('change', (ev) => {
 });
 
 document.addEventListener('keydown', (ev) => {
-  if (ev.key === 'Enter' && ev.target.id === 'temp') ev.target.blur();
+  if (ev.key === 'Enter' && (ev.target.id === 'temp' || ev.target.id === 'exMinIn')) ev.target.blur();
   if (ev.key === 'Escape') {
     if (U.sheet) ACT.close();
     else if (U.rot) { U.rot = false; render(); }
