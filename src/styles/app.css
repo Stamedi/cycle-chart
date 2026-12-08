@@ -205,8 +205,18 @@ svg text{font-family:var(--font)}
 .ask>div{background:#fff;border-radius:20px;padding:20px;max-width:360px;width:100%}
 .ask p{margin:0 0 16px;white-space:pre-line}
 
-/* chart: symptoms & activity table inside the curve card */
-.symtab{margin:8px 16px 0;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+/* chart: curve, lanes and symptoms table share one grid (96px labels + day columns) */
+.cgcard{padding:16px;display:flex;flex-direction:column;gap:12px}
+.cgrid{position:relative;display:flex;flex-direction:column;gap:8px}
+.cghead{display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--line)}
+.cghead .sect{font-size:13px;margin:0}
+.cghead .linkbtn{position:relative;z-index:2}
+.cgcol{position:absolute;top:0;bottom:0;border-radius:4px;background:rgba(42,22,48,.06);box-shadow:inset 0 0 0 1px rgba(42,22,48,.22);pointer-events:none}
+.cgov{position:absolute;inset:0;z-index:1;touch-action:pan-y;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cgtip{position:absolute;z-index:3;transform:translate(-50%,-100%);background:var(--ink);color:#fff;font-size:13px;font-weight:600;padding:6px 10px;border-radius:10px;white-space:nowrap;pointer-events:none;box-shadow:0 4px 14px rgba(42,22,48,.25)}
+.cgtip[hidden]{display:none}
+.selday{display:flex;align-items:center;gap:8px}
+.selday .tipbar{margin:0;width:auto;flex:1;min-width:0;flex-direction:column;align-items:flex-start;gap:2px}
 .pill.dark.on,.pill.on.dark{background:var(--ink);border-color:var(--ink);color:#fff}
 .linkbtn{border:0;background:none;padding:4px 0;color:var(--acc);font-size:13px;font-weight:600}
 

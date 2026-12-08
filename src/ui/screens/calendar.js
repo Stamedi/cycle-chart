@@ -118,12 +118,13 @@ export function vCal() {
   return h;
 }
 
-export function dayDetail(x) {
+/** A day's details; `nav` (optional) is extra buttons for the header, such as ‹ › on the Chart. */
+export function dayDetail(x, nav = '') {
   const e = E(x), c = cdOf(x), T0 = today(), l = e.exercise || [], cx = e.cervix || {};
   const f = (k, v) => `<span><span class="k">${k}</span> <b>${v || '—'}</b></span>`;
   const sex = (e.intimacy || []).map((q) => LBL.intimacy[q.type] || 'Yes').join(', ');
   const tags = (e.noteTags || []).map(tagLabel).join(', ');
-  return `<div class="card daycard"><div class="between" style="align-items:baseline"><h2 class="disp" style="margin:0;font-size:20px">${nice(x)}${c ? ' · CD ' + c : ''}</h2>${e.peak ? '<span class="badge b-fert">Peak day</span>' : e.fertile ? '<span class="badge b-fert">Fertile</span>' : ''}</div>
+  return `<div class="card daycard"><div class="between" style="align-items:baseline"><h2 class="disp" style="margin:0;font-size:20px">${nice(x)}${c ? ' · CD ' + c : ''}</h2><div class="row" style="gap:6px;align-items:center">${e.peak ? '<span class="badge b-fert">Peak day</span>' : e.fertile ? '<span class="badge b-fert">Fertile</span>' : ''}${nav}</div></div>
     <div class="dgrid">
       ${f('Temp', e.temp != null ? e.temp.toFixed(2) + ' °C' + (e.tempDisturbed ? ' (disturbed)' : '') : '')}
       ${f('Fluid', e.fluid ? LBL.fluid[e.fluid] + (e.fluidStretch != null ? ' · ' + LBL.stretch[e.fluidStretch] : '') : '')}

@@ -16,6 +16,7 @@ import { render } from './ui/render.js';
 import { toast } from './ui/dialogs.js';
 import { $, desk } from './ui/util.js';
 import { printHTML } from './ui/screens/chart.js';
+import { initScrub } from './ui/scrub.js';
 import { add } from './logic/dates.js';
 import { addLabel as exAddLabel } from './ui/sheets/exercise.js';
 import { zoomStep, pinchDir, swipeDir } from './ui/gestures.js';
@@ -132,6 +133,8 @@ document.addEventListener('keydown', (ev) => {
   panel.addEventListener('touchend', end);
   panel.addEventListener('touchcancel', () => { dy = 0; end(); });
 }
+
+initScrub();
 
 /* Calendar: pinch between Year / Month / Week / Chart, swipe for next / previous */
 {

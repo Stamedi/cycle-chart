@@ -2,7 +2,7 @@ import { today, add, diff, nice, short } from '../../logic/dates.js';
 import { cycleStats, fertEndReason, fertEndWaiting } from '../../logic/cycle.js';
 import { ctx, U, E, A } from '../ctx.js';
 import { svgI, IC } from '../icons.js';
-import { curveDays, curveSVG, marksSVG, symSVG, FLC } from '../components/curve.js';
+import { curveDays, chartGrid, FLC } from '../components/curve.js';
 import { paperSVG } from '../components/paper.js';
 import { fitCol } from '../gestures.js';
 import { desk } from '../util.js';
@@ -18,15 +18,13 @@ export function vChart() {
     <div style="text-align:center"><h1 class="disp" style="font-size:24px">Cycle ${U.ci + 1}</h1><div class="sub">${short(a.start)} – ${short(endD)} · ${a.len ? a.len + ' days' : 'day ' + cdT}</div></div>
     <button class="round" data-act="cnav" data-arg="1" aria-label="Next cycle" ${U.ci === ctx.S.cycles.length - 1 ? 'disabled' : ''}>${svgI(IC.right, '#2A1630', 20)}</button></div>
     <div class="seg" role="tablist"><button role="tab" class="${U.cmode === 'curve' ? 'on' : ''}" data-act="cmode" data-arg="curve">Curve</button><button role="tab" class="${U.cmode === 'paper' ? 'on' : ''}" data-act="cmode" data-arg="paper">Paper chart</button></div>`;
-  const W = Math.min(innerWidth, 560) - 32;
+  const W = Math.min(innerWidth, innerWidth >= 768 ? 720 : 560) - 32; // the card's width (main is 720px wide on tablets)
   if (U.cmode === 'curve') {
     const days = curveDays(a);
     if (!U.csel || !days.some((x) => x.date === U.csel)) {
       const w = days.filter((x) => x.date <= T0 && x.e.temp != null);
       U.csel = w.length ? w[w.length - 1].date : days[Math.min(days.length - 1, (cdT || 1) - 1)].date;
     }
-    const sk = diff(a.start, U.csel), se = E(U.csel);
-    const tv = se.temp == null ? 'No temperature' : se.temp.toFixed(2) + ' °C' + (se.tempDisturbed ? ' · disturbed' : a.shift && sk >= a.shift.first ? ' · high #' + (sk - a.shift.first + 1) : '');
     const fl = Object.keys(FLC).filter((f) => days.some((x) => x.e.fluid === f && !(x.e.period && x.e.period !== 'none')));
     const leg = [
       '<span><span class="sw" style="background:#C2185B;border-radius:5px"></span>high temp</span>',
@@ -36,17 +34,35 @@ export function vChart() {
       ...fl.map((f) => `<span><span class="sw" style="background:${FLC[f]}"></span>${f}</span>`),
     ].filter(Boolean).join('');
     if (!days.some((x) => x.e.temp != null)) h += '<div class="note" style="margin:0">No temperatures in this cycle yet – log one on Today and the curve starts here.</div>';
-    h += `<div class="card" style="padding:14px 0 12px;display:flex;flex-direction:column;gap:8px">
-      <button class="tipbar" data-act="cedit"><span>${nice(U.csel)} · CD ${sk + 1} ›</span><b>${tv}</b></button>
-      ${curveSVG(a, days, W, U.csel)}${marksSVG(a, days, W)}
-      <div class="symtab"><div class="between"><h2 class="sect" style="font-size:13px">Symptoms & activity</h2><button class="linkbtn" data-act="tab" data-arg="set">Edit rows</button></div>${symSVG(a, days, W - 32, U.csel)}</div>
-      <div class="legend" style="padding:4px 16px 0">${leg}</div></div>`;
+    h += `<div class="card cgcard">${selDayHTML()}
+      ${chartGrid(a, days, W - 32, U.csel, true)}
+      <div class="legend" style="padding:4px 0 0">${leg}</div></div>`;
   } else {
     h += paperCard(a, W);
   }
   h += `<div class="card" style="padding:6px 18px">${statRows(a)}
     <p class="hint" style="margin:6px 0 10px">Calculations follow the TCOYF rules as a helper. Your own reading of the chart comes first.</p></div>`;
   return h;
+}
+
+/** Can the selected chart day move one day back (-1) / forward (+1)? Never before the first cycle or past today. */
+export function canStep(d, v) {
+  return v < 0 ? !!ctx.S.cycles.length && d > A(0).start : d < today();
+}
+
+/** The selected-day card above the curve (phone) or below it (desktop), with ‹ › to move one day. */
+export function selDayHTML() {
+  const d = U.csel, b = (v) => `<button class="round sm" data-act="cday" data-arg="${v}" aria-label="${v < 0 ? 'Previous' : 'Next'} day" ${canStep(d, v) ? '' : 'disabled'}>${svgI(v < 0 ? IC.left : IC.right, '#2A1630', 18)}</button>`;
+  if (desk()) return `<div id="selday">${dayDetail(d, b(-1) + b(1))}</div>`;
+  const { title, val } = selInfo(d);
+  return `<div id="selday" class="selday">${b(-1)}<button class="tipbar" data-act="cedit"><span>${title} ›</span><b>${val}</b></button>${b(1)}</div>`;
+}
+
+/** Date · CD and the temperature reading for a chart day. */
+export function selInfo(d) {
+  const a = A(U.ci), sk = diff(a.start, d), se = E(d);
+  const val = se.temp == null ? 'No temperature' : se.temp.toFixed(2) + ' °C' + (se.tempDisturbed ? ' · disturbed' : a.shift && sk >= a.shift.first ? ' · high #' + (sk - a.shift.first + 1) : '');
+  return { title: `${nice(d)} · CD ${sk + 1}`, val, temp: se.temp == null ? 'no temp' : se.temp.toFixed(2) + ' °C' };
 }
 
 /** The portrait paper chart card with its range choices, shared by Chart and Calendar. */
@@ -112,9 +128,8 @@ function deskChart(a, cdT, endD) {
       ${tile('Luteal phase', lutealText(a), '')}</div>`;
   if (U.cmode === 'curve') {
     const W = Math.min(1180, innerWidth - 232 - 80) - 2, days = curveDays(a);
-    h += `<div class="card" style="padding:14px 0 12px;display:flex;flex-direction:column;gap:8px">${curveSVG(a, days, W, U.csel)}${marksSVG(a, days, W)}
-      <div class="symtab"><h2 class="sect" style="font-size:13px">Symptoms & activity</h2>${symSVG(a, days, W - 32, U.csel)}</div></div>
-      <div class="dcols"><div class="dmain">${dayDetail(U.csel)}</div><div class="dside"></div></div>`;
+    h += `<div class="card cgcard">${chartGrid(a, days, W - 32, U.csel, false)}</div>
+      <div class="dcols"><div class="dmain">${selDayHTML()}</div><div class="dside"></div></div>`;
   } else h += deskPaper(a, U.csel);
   return h;
 }

@@ -33,11 +33,7 @@ export const ACT = {
   kstep(v) {
     const T0 = today();
     if (U.tab === 'today') return ACT.dstep(v);
-    if (U.tab === 'chart') {
-      const d = add(U.csel || T0, +v); if (d > T0) return;
-      const k = cycleIndexFor(d); if (k < 0) return;
-      U.ci = k; U.csel = d; return render();
-    }
+    if (U.tab === 'chart') return ACT.cday(v);
     if (U.tab === 'cal') {
       const d = add(U.cs || T0, +v); if (d > T0) return;
       U.cs = d; U.cy = +d.slice(0, 4); U.cm = d.slice(0, 7);
@@ -184,6 +180,12 @@ export const ACT = {
   cnav(v) { U.ci += +v; U.csel = null; render(); },
   cmode(v) { U.cmode = v; saveUI(); render(); },
   csel(v) { U.csel = v; render(); },
+  // Chart: the selected day one day back / forward, into the neighbouring cycle if need be (never past today)
+  cday(v) {
+    const d = add(U.csel || today(), +v); if (d > today()) return;
+    const k = cycleIndexFor(d); if (k < 0) return;
+    U.ci = k; U.csel = d; render();
+  },
   cedit() { U.sel = U.csel > today() ? today() : U.csel; go('today'); },
   pday(v) {
     if (v > today()) return toast('That day is still ahead');

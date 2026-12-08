@@ -32,3 +32,18 @@ export function swipeDir(dx, dy, ms) {
 
 /** Day column width that fits `days` columns beside the labels, never below `min` px. */
 export const fitCol = (width, labelW, days, min = 14) => Math.max(min, Math.floor((width - labelW) / Math.max(1, days)));
+
+/** The day column under `x` (px from the grid's left edge), clamped to 0 … n-1. */
+export const colAt = (x, labelW, colW, n) => Math.max(0, Math.min(n - 1, Math.floor((x - labelW) / colW)));
+
+/**
+ * What a drag on the chart is turning into: 'scrub' once it has moved 8 px or more
+ * sideways (and more sideways than up/down), 'scroll' once it is mostly vertical,
+ * otherwise null (not decided yet).
+ */
+export function dragIntent(dx, dy, slop = 8) {
+  const ax = Math.abs(dx), ay = Math.abs(dy);
+  if (ax >= slop && ax > ay) return 'scrub';
+  if (ay >= slop && ay >= ax) return 'scroll';
+  return null;
+}
