@@ -156,10 +156,11 @@ svg text{font-family:var(--font)}
 
 /* calendar */
 .ygrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.ym{display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:14px;background:#fff;border:0;text-align:left;box-shadow:var(--sh)}
-.ym b{font-size:13px}
+.ym{display:block;min-width:0;padding:8px;border-radius:14px;background:#fff;text-align:left;box-shadow:var(--sh);cursor:pointer}
+.ym b{display:block;font-size:13px;margin-bottom:6px}
 .ym .g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
-.ym .g i{aspect-ratio:1;border-radius:2px}
+.ym .yc{display:block;width:100%;aspect-ratio:1;border-radius:2px}
+.ym .yc.today{outline:2px solid var(--ink);outline-offset:-1px}
 .mgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .mgrid .dw{font-size:12px;color:var(--mut);text-align:center;font-weight:600;padding-bottom:2px}
 .mc{border:1px solid var(--line);border-radius:12px;background:#fff;padding:5px 3px 5px 4px;display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;text-align:left;font-size:11px;min-width:0;height:74px;color:var(--ink)}

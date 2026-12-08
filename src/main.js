@@ -99,6 +99,8 @@ document.addEventListener('change', (ev) => {
 
 document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Enter' && (ev.target.id === 'temp' || ev.target.id === 'exMinIn')) ev.target.blur();
+  // blocks that act as buttons (the Year view's months) open with Enter / Space too
+  if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('[role="button"][data-act]')) { ev.preventDefault(); ev.target.click(); return; }
   if (ev.key === 'Escape') {
     if (U.sheet) ACT.close();
     else if (U.rot) { U.rot = false; render(); }

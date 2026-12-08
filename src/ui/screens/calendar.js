@@ -29,14 +29,16 @@ function marks(e) {
   return m.join('');
 }
 
+/** Year view colours; the legend under the months shows the same ones. */
+const YC = { period: '#C62828', fertile: '#F48FB1', peak: '#C2185B', charted: '#EADFE6', empty: '#F6F1F4', future: '#FBF8FA' };
+
 function dayColor(x, T0) {
-  if (x > T0) return '#F5F0F3';
+  if (x > T0) return YC.future;
   const e = E(x);
-  if (realPeriod(e.period)) return '#C62828';
-  if (e.period === 'spotting') return '#E57373';
-  if (e.peak) return '#C2185B';
-  if (e.fertile) return '#F48FB1';
-  return cycleIndexFor(x) >= 0 ? '#EADFE6' : '#F5F0F3';
+  if (realPeriod(e.period)) return YC.period;
+  if (e.peak) return YC.peak;
+  if (e.fertile) return YC.fertile;
+  return Object.values(e).some((v) => v != null && v !== '' && v !== 'none' && !(Array.isArray(v) && !v.length)) ? YC.charted : YC.empty;
 }
 
 export function vCal() {
@@ -75,14 +77,16 @@ export function vCal() {
   } else if (z === 'chart') {
     h += paperCard(A(U.ci), Math.min(innerWidth, 560) - 32);
   } else if (z === 'year') {
+    // each month is a block (not a <button>: Safari gives a grid inside a button zero-width columns)
     h += `<div class="ygrid">${[...Array(12)].map((_, m) => {
       const ym = U.cy + '-' + String(m + 1).padStart(2, '0'), off = (dow(ym + '-01') + 6) % 7, dn = daysIn(ym);
       let g = '';
-      for (let i = 0; i < off; i++) g += '<i style="visibility:hidden"></i>';
-      for (let dd = 1; dd <= dn; dd++) { const x = ym + '-' + String(dd).padStart(2, '0'); g += `<i style="background:${dayColor(x, T0)}${x === T0 ? ';outline:1.5px solid #2A1630' : ''}"></i>`; }
-      return `<button class="ym" data-act="calmonth" data-arg="${ym}"><b style="${ym === T0.slice(0, 7) ? 'color:var(--acc)' : ''}">${monthName(ym, { month: 'short' })}</b><span class="g">${g}</span></button>`;
+      for (let i = 0; i < off; i++) g += '<div class="yc"></div>'; // Monday first
+      for (let dd = 1; dd <= dn; dd++) { const x = ym + '-' + String(dd).padStart(2, '0'); g += `<div class="yc${x === T0 ? ' today' : ''}" style="background:${dayColor(x, T0)}"></div>`; }
+      const name = monthName(ym, { month: 'short' });
+      return `<div class="ym" role="button" tabindex="0" data-act="calmonth" data-arg="${ym}" aria-label="Open ${monthName(ym)}"><b style="${ym === T0.slice(0, 7) ? 'color:var(--acc)' : ''}">${name}</b><div class="g" aria-hidden="true">${g}</div></div>`;
     }).join('')}</div>
-    <div class="legend"><span><span class="sw" style="background:#C62828"></span>Period</span><span><span class="sw" style="background:#F48FB1"></span>Fertile (your marks)</span><span><span class="sw" style="background:#C2185B"></span>Peak</span><span><span class="sw" style="background:#EADFE6"></span>Charted</span></div>`;
+    <div class="legend">${[['period', 'Period'], ['fertile', 'Fertile (your marks)'], ['peak', 'Peak'], ['charted', 'Charted'], ['empty', 'Not charted'], ['future', 'Ahead']].map(([k, l]) => `<span><span class="sw" style="background:${YC[k]};box-shadow:inset 0 0 0 1px rgba(42,22,48,.06)"></span>${l}</span>`).join('')}<span><span class="sw" style="box-shadow:inset 0 0 0 2px var(--ink)"></span>Today</span></div>`;
     const rec = S.cycles.map((c, i) => ({ i, len: S.cycles[i + 1] ? diff(c, S.cycles[i + 1]) : diff(c, T0) + 1, open: !S.cycles[i + 1] })).slice(-6);
     const mx = Math.max(35, ...rec.map((r) => r.len));
     h += `<div class="card"><h2 class="sect" style="margin-bottom:8px">Recent cycle lengths</h2>${rec.map((r) => `<div class="lenrow"><span>Cycle ${r.i + 1}</span><span style="flex:1"><i style="width:${(r.len / mx) * 100}%;${r.open ? 'opacity:.45' : ''}"></i></span><b>${r.len} d${r.open ? ' so far' : ''}</b></div>`).join('')}</div>`;
