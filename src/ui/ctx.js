@@ -12,7 +12,8 @@ export const ctx = { S: null, AC: {} };
 const T0 = today();
 export const U = {
   tab: 'today', sel: T0, sheet: null,
-  ci: null, cmode: 'curve', csel: null, col: 30, prange: '2w', pcol: 24, rotCol: null, rotFit: null, rot: false, rotAuto: false, pkey: null,
+  // cmode null: Curve in portrait, Paper on desktop (not remembered between visits)
+  ci: null, cmode: null, csel: null, col: 30, prange: '2w', pcol: 24, rotCol: null, rotFit: null, rot: false, rotAuto: false, pkey: null,
   cz: 'month', cy: +T0.slice(0, 4), cm: T0.slice(0, 7), cs: T0,
   ex: { activity: 'Zumba', minutes: 30, intensity: 'moderate' }, exNew: false, exDirty: false, sexI: 0, symF: null, symEdit: null,
   lastToday: T0, dcol: 28,
@@ -21,7 +22,6 @@ export const U = {
 const UI_KEY = 'cyclechart.ui';
 try {
   const p = JSON.parse(localStorage.getItem(UI_KEY) || '{}');
-  if (p.cmode) U.cmode = p.cmode;
   if (p.cz) U.cz = p.cz;
   if (p.col) U.col = p.col;
   if (p.prange) U.prange = p.prange;
@@ -30,7 +30,7 @@ try {
   U.backupSnooze = p.backupSnooze || 0;
 } catch { /* ignore */ }
 export const saveUI = () => {
-  try { localStorage.setItem(UI_KEY, JSON.stringify({ cmode: U.cmode, cz: U.cz, col: U.col, prange: U.prange, dcol: U.dcol, installDismissed: U.installDismissed, backupSnooze: U.backupSnooze })); } catch { /* ignore */ }
+  try { localStorage.setItem(UI_KEY, JSON.stringify({ cz: U.cz, col: U.col, prange: U.prange, dcol: U.dcol, installDismissed: U.installDismissed, backupSnooze: U.backupSnooze })); } catch { /* ignore */ }
 };
 
 /* ---------- reads ---------- */

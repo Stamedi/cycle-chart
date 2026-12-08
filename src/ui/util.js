@@ -22,3 +22,6 @@ export function setPath(obj, path, v) {
 
 /** True on a wide screen (1024px and up): sidebar, desktop screens, side drawers. */
 export const desk = () => matchMedia('(min-width: 1024px)').matches;
+
+/** A phone held sideways (the paper chart then opens full-screen). */
+export const landscape = () => innerWidth > innerHeight && innerHeight < 520;

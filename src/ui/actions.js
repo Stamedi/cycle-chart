@@ -6,7 +6,7 @@ import { parseBackup, summarize, exportFile } from '../data/backup.js';
 import { SNOOZE_MS } from '../logic/notices.js';
 import { renameSymptom, recolourSymptom, setSymptomHidden, moveSymptom } from '../data/symptoms.js';
 import { ctx, U, E, A, cdOf, cycleIndexFor, edit, setField, save, saveUI } from './ctx.js';
-import { $, getPath, setPath, desk } from './util.js';
+import { $, getPath, setPath, desk, landscape } from './util.js';
 import { ask, toast } from './dialogs.js';
 import { render, go } from './render.js';
 
@@ -25,7 +25,11 @@ export const ACT = {
     U.sel = today();
     render();
   },
-  tab: (v) => go(v),
+  tab(v) {
+    go(v);
+    // already sideways: the Chart opens as the whole-cycle paper chart
+    if (v === 'chart' && landscape() && !desk() && ctx.S.cycles.length && !U.rot) { ACT.rot('1'); U.rotAuto = true; }
+  },
   sel(v) { U.sel = v; render(); },
   // desktop: previous / next day on Today (never past today)
   dstep(v) { const d = add(U.sel, +v); if (d > today()) return; U.sel = d; render(); },

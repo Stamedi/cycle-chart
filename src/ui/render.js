@@ -8,6 +8,7 @@ import { vChart, rotHTML } from './screens/chart.js';
 import { vCal } from './screens/calendar.js';
 import { vSet } from './screens/settings.js';
 import { sheetHTML } from './sheets/shell.js';
+import { paintAll } from './scrub.js';
 
 const TABS = [['today', 'Today'], ['chart', 'Chart'], ['cal', 'Calendar'], ['set', 'Settings']];
 const VIEWS = { today: vToday, chart: vChart, cal: vCal, set: vSet };
@@ -15,6 +16,7 @@ const VIEWS = { today: vToday, chart: vChart, cal: vCal, set: vSet };
 export function render() {
   const old = document.querySelector('#main .pscroll'), sl = old ? old.scrollLeft : null;
   $('main').innerHTML = VIEWS[U.tab]();
+  paintAll(); // the Curve view's selected day
   $('side').innerHTML = desk() ? sideHTML() : '';
   $('tabs').innerHTML = TABS.map(([v, l]) => `<button class="${U.tab === v ? 'on' : ''}" data-act="tab" data-arg="${v}" ${U.tab === v ? 'aria-current="page"' : ''}>${svgI(IC[v], 'currentColor', 24)}${l}</button>`).join('');
 

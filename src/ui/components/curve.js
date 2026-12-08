@@ -25,17 +25,20 @@ export const LW = 96;
  * from top to bottom. One invisible overlay on top handles taps and scrubbing.
  */
 export function chartGrid(a, days, W, sel, editRows) {
-  const n = days.length, cw = (W - LW) / n, si = days.findIndex((x) => x.date === sel);
-  return `<div class="cgrid" data-lw="${LW}" data-cw="${cw}" data-n="${n}" data-start="${days[0].date}">
-    ${curveSVG(a, days, W, sel)}${marksSVG(a, days, W)}
+  const n = days.length, cw = (W - LW) / n, si = Math.max(0, days.findIndex((x) => x.date === sel));
+  const c = curveSVG(a, days, W);
+  // the selection (guide line, ring, label, lane markers, table tint) is drawn on top by scrub.js → paintSel
+  return `<div class="cgrid" data-lw="${LW}" data-cw="${cw}" data-n="${n}" data-start="${days[0].date}" data-sel="${si}"
+      data-top="${c.top}" data-bot="${c.bot}" data-r="${c.r}" data-ys="${c.ys.map((v) => (v == null ? '' : v.toFixed(1))).join(',')}" data-cs="${c.cs.join(',')}">
+    ${c.svg}${marksSVG(a, days, W)}
     <div class="cghead"><h2 class="sect">Symptoms & activity</h2>${editRows ? '<button class="linkbtn" data-act="tab" data-arg="set">Edit rows</button>' : ''}</div>
     ${symSVG(a, days, W)}
-    <div class="cgcol" style="left:${LW + cw * Math.max(0, si)}px;width:${cw}px${si < 0 ? ';display:none' : ''}"></div>
-    <div class="cgtip" hidden></div>
+    <div class="cgtint"></div><div class="cgguide"></div><div class="cgring"></div>
+    <div class="cgtip"></div>
     <div class="cgov" aria-hidden="true"></div></div>`;
 }
 
-function curveSVG(a, days, W, sel) {
+function curveSVG(a, days, W) {
   const n = days.length, top = 20, bot = 222, H = 250;
   const temps = days.map((x) => validTemp(x.e)).filter((t) => t != null);
   let lo = 36.2, hi = 37.0;
@@ -66,19 +69,15 @@ function curveSVG(a, days, W, sel) {
   if (a.shift && a.shift.first < n) s += `<line x1="${LW + cw * a.shift.first}" x2="${LW + cw * a.shift.first}" y1="${top}" y2="${bot}" stroke="#C2185B" stroke-width="1.5"/>`;
   const pts = days.filter((x) => validTemp(x.e) != null).map((x) => X(x.k) + ',' + Y(x.e.temp));
   if (pts.length > 1) s += `<polyline points="${pts.join(' ')}" fill="none" stroke="#2A1630" stroke-width="2" stroke-linejoin="round"/>`;
-  const r = Math.max(2, Math.min(4.5, cw / 3));
+  const r = Math.max(2, Math.min(4.5, cw / 3)), ys = days.map(() => null), cs = days.map(() => '');
   days.forEach((x) => {
     if (x.e.temp == null) return;
     const cx = X(x.k), cy = Y(x.e.temp), high = a.shift && x.k >= a.shift.first;
-    if (x.e.tempDisturbed) s += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#fff" stroke="#B9AAB4" stroke-dasharray="2 2"/>`;
-    else {
-      const c = high ? '#C2185B' : '#2A1630';
-      s += x.date === sel
-        ? `<circle cx="${cx}" cy="${cy}" r="${r + 3}" fill="#fff" stroke="${c}" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="${c}"/>`
-        : `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${c}"/>`;
-    }
+    ys[x.k] = cy;
+    if (x.e.tempDisturbed) { cs[x.k] = 'd'; s += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#fff" stroke="#B9AAB4" stroke-dasharray="2 2"/>`; }
+    else { cs[x.k] = high ? 'h' : 'l'; s += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${high ? '#C2185B' : '#2A1630'}"/>`; }
   });
-  return s + '</svg>';
+  return { svg: s + '</svg>', ys, cs, top, bot, r };
 }
 
 const HEART = 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z';
@@ -87,14 +86,15 @@ const HEART = 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 1
 function marksSVG(a, days, W) {
   const n = days.length, cw = (W - LW) / n, X = (k) => LW + cw * (k + 0.5), H = 48;
   const bw = Math.max(3, Math.min(10, cw - 2)), hs = Math.max(8, Math.min(12, cw + 2));
-  let s = `<svg width="${W}" height="${H}" style="display:block" aria-label="Fluid and intercourse by cycle day"><text x="0" y="16" font-size="12" fill="#2A1630">Fluid</text><text x="0" y="40" font-size="12" fill="#2A1630">Sex</text>`;
+  let s = `<svg width="${W}" height="${H}" style="display:block;overflow:visible" aria-label="Period, fluid and intercourse by cycle day"><text x="0" y="16" font-size="12" fill="#2A1630">Period / fluid</text><text x="0" y="40" font-size="12" fill="#2A1630">Sex</text>`;
   days.forEach((x) => {
     const e = x.e, cx = X(x.k);
-    if (e.period && e.period !== 'none') s += `<rect x="${cx - bw / 2}" y="${e.period === 'spotting' ? 9 : 5}" width="${bw}" height="${e.period === 'spotting' ? 6 : 14}" rx="3" fill="#C62828" opacity="${PER_OP[e.period] ?? 1}"/>`;
-    else if (e.fluid) s += `<rect x="${cx - bw / 2}" y="5" width="${bw}" height="14" rx="3" fill="${FLC[e.fluid]}"/>`;
+    // each marker is its own group so the selected day's can grow in place (.mk.on)
+    if (e.period && e.period !== 'none') s += `<g class="mk" data-k="${x.k}"><rect x="${cx - bw / 2}" y="${e.period === 'spotting' ? 9 : 5}" width="${bw}" height="${e.period === 'spotting' ? 6 : 14}" rx="3" fill="#C62828" opacity="${PER_OP[e.period] ?? 1}"/></g>`;
+    else if (e.fluid) s += `<g class="mk" data-k="${x.k}"><rect x="${cx - bw / 2}" y="5" width="${bw}" height="14" rx="3" fill="${FLC[e.fluid]}"/></g>`;
     if (hadSex(e)) {
       const c = unprotected(e) ? '#C2185B' : '#B9AAB4';
-      s += `<svg x="${cx - hs / 2}" y="${36 - hs / 2}" width="${hs}" height="${hs}" viewBox="0 0 24 24"><path d="${HEART}" fill="${unprotected(e) ? c : 'none'}" stroke="${c}" stroke-width="2" stroke-linejoin="round"/></svg>`;
+      s += `<g class="mk" data-k="${x.k}"><path transform="translate(${cx - hs / 2} ${36 - hs / 2}) scale(${hs / 24})" d="${HEART}" fill="${unprotected(e) ? c : 'none'}" stroke="${c}" stroke-width="2" stroke-linejoin="round"/></g>`;
     }
   });
   return s + '</svg>';
@@ -118,7 +118,7 @@ function symSVG(a, days, W) {
   ];
   const n = days.length, cw = (W - LW) / n, RH = 18, H = rows.length * RH + 2;
   const g = Math.min(2, cw * 0.18), cwid = Math.max(2, cw - g), ch = 14;
-  let s = `<svg width="${W}" height="${H}" style="display:block" aria-label="Symptoms and activity by cycle day">`;
+  let s = `<svg class="symsvg" width="${W}" height="${H}" style="display:block" aria-label="Symptoms and activity by cycle day">`;
   rows.forEach((rw, i) => {
     const y = i * RH;
     s += `<text x="0" y="${y + 13}" font-size="12" fill="#2A1630">${esc(rw.l.length > 14 ? rw.l.slice(0, 13) + '.' : rw.l)}</text>`;

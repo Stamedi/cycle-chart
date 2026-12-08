@@ -14,7 +14,7 @@ import { ctx, U, E, setField, save } from './ui/ctx.js';
 import { ACT, importFile } from './ui/actions.js';
 import { render } from './ui/render.js';
 import { toast } from './ui/dialogs.js';
-import { $, desk } from './ui/util.js';
+import { $, desk, landscape } from './ui/util.js';
 import { printHTML } from './ui/screens/chart.js';
 import { initScrub } from './ui/scrub.js';
 import { add } from './logic/dates.js';
@@ -136,6 +136,14 @@ document.addEventListener('keydown', (ev) => {
 
 initScrub();
 
+// paper chart: shade the label column's edge once day columns scroll under it
+document.addEventListener('scroll', (ev) => {
+  const el = ev.target;
+  if (!el.classList || !(el.classList.contains('pscroll') || el.classList.contains('rb'))) return;
+  const wrap = el.classList.contains('rb') ? el.querySelector('.chartwrap') : el.closest('.chartwrap');
+  if (wrap) wrap.classList.toggle('scrolled', el.scrollLeft > 0);
+}, true);
+
 /* Calendar: pinch between Year / Month / Week / Chart, swipe for next / previous */
 {
   const main = document.getElementById('main');
@@ -193,7 +201,6 @@ addEventListener('afterprint', () => { $('print').innerHTML = ''; });
 matchMedia('(min-width: 1024px)').addEventListener('change', () => { if (ctx.S) render(); });
 
 /* landscape: open the paper chart full-screen when the phone is turned */
-const landscape = () => innerWidth > innerHeight && innerHeight < 520;
 let rz;
 addEventListener('resize', () => {
   clearTimeout(rz);

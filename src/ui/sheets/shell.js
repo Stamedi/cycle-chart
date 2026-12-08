@@ -10,8 +10,9 @@ import * as exercise from './exercise.js';
 import * as symptoms from './symptoms.js';
 import * as notes from './notes.js';
 import * as peak from './peak.js';
+import * as chartinfo from './chartinfo.js';
 
-export const SHEETS = { period, fluid, cervix, sex: intimacy, ex: exercise, sym: symptoms, notes, peak };
+export const SHEETS = { period, fluid, cervix, sex: intimacy, ex: exercise, sym: symptoms, notes, peak, chartinfo };
 
 /**
  * Pills that set one field. `path` may be dotted (e.g. 'cervix.firmness').
@@ -33,6 +34,8 @@ export const swRow = (act, arg, on, title, sub = '') =>
 export function sheetHTML() {
   const d = U.sel, e = E(d), cd = cdOf(d), m = SHEETS[U.sheet];
   if (!m) return '';
+  if (m.info) return `<div class="grab"></div><div class="phead"><h2 class="disp">${m.title}</h2><button class="round sm" data-act="close" aria-label="Close">×</button></div>
+  ${m.body()}<div class="pfoot"><button class="btn block" data-act="close">Close</button></div>`;
   return `<div class="grab"></div><div class="phead"><h2 class="disp">${m.title}<small>${nice(d)}${cd ? ' · CD ' + cd : ''}</small></h2><button class="round sm" data-act="close" aria-label="Close">×</button></div>
   ${m.body(e, d)}
   <div class="pfoot">${m.foot ? m.foot(e, d) : ''}<button class="btn pri block" data-act="close">Save</button></div>`;

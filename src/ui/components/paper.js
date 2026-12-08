@@ -13,9 +13,12 @@ const SENS = { dry: 'D', sticky: 'St', moist: 'M', wet: 'W', lube: 'L' };
 const FIRM = { firm: 'F', medium: 'M', soft: 'S' };
 const LEVEL_OP = { mild: 0.6, moderate: 0.8, strong: 1 };
 
+const DOW3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export const PAPER_LW = 100;
+
 /** Returns {L: labels svg, s: grid svg} for cycle analysis a with day columns COL px wide. */
 export function paperSVG(a, COL) {
-  const SH = 9, LW = 100, T0 = today(), n = a.days.length;
+  const SH = 9, LW = PAPER_LW, T0 = today(), n = a.days.length;
   const temps = a.days.map((d) => d.e.temp).filter((t) => t != null);
   let tmin = 36.0, tmax = 37.2;
   if (temps.length) {
@@ -23,11 +26,18 @@ export function paperSVG(a, COL) {
     tmax = Math.max(tmax, Math.ceil((Math.max(...temps) + 0.05) * 20) / 20);
   }
   const steps = Math.round((tmax - tmin) * 20), TH = steps * SH + SH;
+  const tiny = COL < 12;
+  const head = (t) => ({ key: 'h:' + t, h: 20, label: t, head: true });
   const rows = [
-    { key: 'cd', h: 20, label: 'Cycle day' }, { key: 'date', h: 17, label: 'Date' }, { key: 'dow', h: 16, label: 'Day' },
-    { key: 'tc', h: 17, label: 'Temp count' }, { key: 'pc', h: 17, label: 'Peak count' }, { key: 'temp', h: TH, label: 'Temperature' },
-    { key: 'sex', h: 20, label: 'Intercourse' }, { key: 'fluid', h: 22, label: 'Period / fluid' }, { key: 'sens', h: 19, label: 'Sensation' },
-    { key: 'cervix', h: 19, label: 'Cervix' }, { key: 'ovp', h: 17, label: 'Ov. pain' }, { key: 'fert', h: 20, label: 'Fertile / Peak' },
+    { key: 'hd', h: tiny ? 28 : COL < 46 ? 40 : 34, label: 'Cycle day' },
+    head('Temperature'),
+    { key: 'cnt', h: 24, label: 'Count' }, { key: 'temp', h: TH, label: '' },
+    head('Signs'),
+    { key: 'fluid', h: 22, label: 'Period / fluid' }, { key: 'sens', h: 19, label: 'Sensation' },
+    { key: 'cervix', h: 19, label: 'Cervix' }, { key: 'ovp', h: 17, label: 'Ov. pain' }, { key: 'fert', h: 20, label: 'Fertile / peak' },
+    head('Intimacy'),
+    { key: 'sex', h: 20, label: 'Intercourse' },
+    head('Symptoms & activity'),
     { key: 'ex', h: 18, label: 'Exercise' }, { key: 'notes', h: 19, label: 'Notes' },
     ...visibleSymptoms().map((s) => ({ key: 'sym:' + s.id, h: 17, label: s.label })),
   ];
@@ -38,31 +48,42 @@ export function paperSVG(a, COL) {
   const ty = (t) => R.temp.y + SH / 2 + (tmax - t) * 20 * SH;
   const tx = (x, yy, s, at = '') => `<text x="${x}" y="${yy}" ${at}>${s}</text>`;
   const mid = (r) => r.y + r.h / 2 + 4;
+  const on = (t, step) => Math.abs(t / step - Math.round(t / step)) < 1e-6;
 
-  let L = `<svg width="${LW}" height="${H}" font-size="11" fill="#6B5870">`;
+  // labels: left-aligned, 12px, muted; section headings small and dark on a tinted band
+  // overflow visible: a section heading may run on across its band into the day columns
+  let L = `<svg width="${LW}" height="${H}" font-size="12" fill="#8A7A8E" style="overflow:visible;display:block">`;
   rows.forEach((r) => {
-    L += `<line x1="0" x2="${LW}" y1="${r.y + r.h}" y2="${r.y + r.h}" stroke="#EADFE6"/>`;
-    if (r.key !== 'temp') L += tx(LW - 6, mid(r), esc(r.label.length > 15 ? r.label.slice(0, 14) + '…' : r.label), 'text-anchor="end"');
+    if (r.head) L += `<rect x="0" y="${r.y}" width="${LW}" height="${r.h}" fill="#F7F2F5"/>` + tx(8, r.y + 14, esc(r.label), 'font-size="10.5" font-weight="700" fill="#2A1630" letter-spacing=".2"');
+    else if (r.label) L += tx(8, mid(r), esc(r.label.length > 14 ? r.label.slice(0, 13) + '…' : r.label));
+    L += `<line x1="0" x2="${LW}" y1="${r.y + r.h}" y2="${r.y + r.h}" stroke="#F0E9EE"/>`;
+    // the column's right divider, left open on heading bands
+    if (!r.head) L += `<line x1="${LW - 0.5}" x2="${LW - 0.5}" y1="${r.y}" y2="${r.y + r.h}" stroke="#DCCFD8"/>`;
   });
+  L += tx(8, R.temp.y + 12, '°C', 'font-size="11"');
+  // axis: every 0.2 °C only, 37.0 bold
   for (let k = 0; k <= steps; k++) {
     const t = tmax - k * 0.05;
-    if (Math.abs(t * 10 - Math.round(t * 10)) < 1e-6) L += tx(LW - 6, ty(t) + 4, t.toFixed(1), `text-anchor="end" ${Math.abs(t - 37) < 1e-6 ? 'font-weight="700" fill="#2A1630"' : ''}`);
+    if (on(t, 0.2)) L += tx(LW - 8, ty(t) + 4, t.toFixed(1), `text-anchor="end" font-size="11" ${Math.abs(t - 37) < 1e-6 ? 'font-weight="700" fill="#2A1630"' : ''}`);
   }
   L += '</svg>';
 
   let s = `<svg width="${W}" height="${H}" font-size="11" text-anchor="middle">`;
+  rows.forEach((r) => { if (r.head) s += `<rect x="0" y="${r.y}" width="${W}" height="${r.h}" fill="#F7F2F5"/>`; });
   a.days.forEach((d) => {
     const x = d.k * COL;
-    if (d.e.fertile) s += `<rect x="${x}" y="${R.temp.y}" width="${COL}" height="${TH}" fill="#FCE4EF"/><rect x="${x}" y="${R.fert.y}" width="${COL}" height="${R.fert.h}" fill="#F06292"/>`;
-    if (d.date === T0) s += `<rect x="${x}" y="0" width="${COL}" height="${H}" fill="rgba(255,193,7,.14)"/>`;
-    if (d.date > T0) s += `<rect x="${x}" y="0" width="${COL}" height="${H}" fill="rgba(42,22,48,.025)"/>`;
+    if (d.e.fertile) s += `<rect x="${x}" y="${R.temp.y}" width="${COL}" height="${TH}" fill="#FDF1F6"/><rect x="${x}" y="${R.fert.y}" width="${COL}" height="${R.fert.h}" fill="#F06292"/>`;
+    if (d.date === T0) s += `<rect x="${x}" y="0" width="${COL}" height="${H}" fill="rgba(255,193,7,.12)"/>`;
+    if (d.date > T0) s += `<rect x="${x}" y="0" width="${COL}" height="${H}" fill="rgba(42,22,48,.02)"/>`;
   });
+  // grid: 0.2 lines visible, 0.1 and 0.05 lighter, 37.0 stronger
   for (let k = 0; k <= steps; k++) {
-    const t = tmax - k * 0.05, yy = ty(t), whole = Math.abs(t * 10 - Math.round(t * 10)) < 1e-6, is37 = Math.abs(t - 37) < 1e-6;
-    s += `<line x1="0" x2="${W}" y1="${yy}" y2="${yy}" stroke="${is37 ? '#B9AAB4' : whole ? '#E6DCE3' : '#F4EEF2'}" ${is37 ? 'stroke-width="1.5"' : ''}/>`;
+    const t = tmax - k * 0.05, yy = ty(t), is37 = Math.abs(t - 37) < 1e-6;
+    const c = is37 ? '#C9BAC4' : on(t, 0.2) ? '#EAE1E7' : on(t, 0.1) ? '#F3EDF1' : '#F8F4F7';
+    s += `<line x1="0" x2="${W}" y1="${yy}" y2="${yy}" stroke="${c}" ${is37 ? 'stroke-width="1.2"' : ''}/>`;
   }
-  rows.forEach((r) => { s += `<line x1="0" x2="${W}" y1="${r.y + r.h}" y2="${r.y + r.h}" stroke="#EADFE6"/>`; });
-  for (let k = 0; k <= n; k++) s += `<line x1="${k * COL}" x2="${k * COL}" y1="0" y2="${H}" stroke="#F0E8EE"/>`;
+  rows.forEach((r) => { s += `<line x1="0" x2="${W}" y1="${r.y + r.h}" y2="${r.y + r.h}" stroke="#F0E9EE"/>`; });
+  for (let k = 0; k <= n; k++) s += `<line x1="${k * COL}" x2="${k * COL}" y1="0" y2="${H}" stroke="#F3EDF1"/>`;
   if (a.coverline != null) s += `<line x1="0" x2="${W}" y1="${ty(a.coverline)}" y2="${ty(a.coverline)}" stroke="#1565C0" stroke-width="1.5" stroke-dasharray="5 3"/>`;
   if (a.shift) s += `<line x1="${a.shift.first * COL}" x2="${a.shift.first * COL}" y1="${R.temp.y}" y2="${R.temp.y + TH}" stroke="#1565C0" stroke-width="1.5"/>`;
   const pts = a.days.filter((d) => validTemp(d.e) != null).map((d) => `${d.k * COL + COL / 2},${ty(d.e.temp)}`);
@@ -76,23 +97,28 @@ export function paperSVG(a, COL) {
       : `<circle cx="${cx}" cy="${cy}" r="${cr}" fill="${a.shift && d.k >= a.shift.first ? '#C2185B' : '#fff'}" stroke="#2A1630" stroke-width="1.4"/>`;
   });
   const fs = COL < 26 ? 'font-size="9"' : '';
-  // compact columns (whole cycle on a phone): numbers every 5th day, no per-day letters
-  const tiny = COL < 12, every5 = (k) => k === 0 || ((k + 1) % 5 === 0 && k < n - 1);
+  const every5 = (k) => k === 0 || ((k + 1) % 5 === 0 && k < n - 1);
   a.days.forEach((d) => {
-    const x = d.k * COL, cx = x + COL / 2, e = d.e;
-    if (!tiny || every5(d.k)) s += tx(cx, mid(R.cd), d.cd, `font-weight="600" fill="#2A1630" ${tiny ? 'font-size="9"' : ''}`);
-    if (!tiny) {
-      // narrow columns: day number only, with the month on the 1st and on CD 1
-      const dd = +d.date.slice(8), mm = +d.date.slice(5, 7);
-      const lab = COL >= 24 ? dd + '/' + mm : dd === 1 || d.k === 0 ? MON[mm - 1] : dd;
-      s += tx(cx, mid(R.date) - 1, lab, `font-size="9" fill="#6B5870" ${typeof lab === 'string' ? 'font-weight="700"' : ''}`);
-      s += tx(cx, mid(R.dow) - 1, 'SMTWTFS'[dow(d.date)], 'font-size="10" fill="#8A7A8E"');
-    } else if (every5(d.k)) s += tx(cx, mid(R.date) - 1, +d.date.slice(8), 'font-size="8" fill="#6B5870"');
-    const sm = tiny ? 'font-size="8"' : '';
-    if (a.shift && d.k >= a.shift.first && (!tiny || d.k <= a.shift.confirm)) s += tx(cx, mid(R.tc), d.k - a.shift.first + 1, `fill="#1565C0" ${sm} ${d.k === a.shift.confirm ? 'font-weight="700"' : ''}`);
+    const x = d.k * COL, cx = x + COL / 2, e = d.e, hd = R.hd;
+    // one header cell: cycle day bold, the date small underneath (shorter in narrow columns)
+    const dd = +d.date.slice(8), mm = +d.date.slice(5, 7), w3 = DOW3[dow(d.date)];
+    if (tiny) {
+      if (every5(d.k)) s += tx(cx, hd.y + 12, d.cd, 'font-weight="700" fill="#2A1630" font-size="9"') + tx(cx, hd.y + 23, dd, 'font-size="8" fill="#8A7A8E"');
+    } else {
+      s += tx(cx, hd.y + 15, d.cd, 'font-weight="700" fill="#2A1630" font-size="12"');
+      if (COL >= 46) s += tx(cx, hd.y + 28, `${w3} ${dd}/${mm}`, 'font-size="9" fill="#8A7A8E"');
+      else if (COL >= 30) s += tx(cx, hd.y + 26, w3, 'font-size="9" fill="#8A7A8E"') + tx(cx, hd.y + 36, `${dd}/${mm}`, 'font-size="9" fill="#8A7A8E"');
+      else {
+        const big = dd === 1 || d.k === 0; // month name on the 1st and on CD 1
+        s += tx(cx, hd.y + 26, w3[0], 'font-size="9" fill="#8A7A8E"') + tx(cx, hd.y + 36, big ? MON[mm - 1] : dd, `font-size="${big && COL < 22 ? 7.5 : 9}" fill="#8A7A8E" ${big ? 'font-weight="700"' : ''}`);
+      }
+    }
+    // Count: temp count (blue) on top, peak count (pink) underneath
+    const sm = `font-size="${tiny ? 8 : 10}"`, c = R.cnt;
+    if (a.shift && d.k >= a.shift.first && (!tiny || d.k <= a.shift.confirm)) s += tx(cx, c.y + 10, d.k - a.shift.first + 1, `fill="#1565C0" ${sm} ${d.k === a.shift.confirm ? 'font-weight="700"' : ''}`);
     if (a.peak != null) {
-      if (d.k === a.peak) s += tx(cx, mid(R.pc), tiny ? 'P' : 'PK', `font-weight="700" fill="#C2185B" ${sm}`);
-      else if (d.k > a.peak && d.k <= a.peak + 3) s += tx(cx, mid(R.pc), d.k - a.peak, `fill="#C2185B" ${sm}`);
+      if (d.k === a.peak) s += tx(cx, c.y + 21, tiny ? 'P' : 'PK', `font-weight="700" fill="#C2185B" ${sm}`);
+      else if (d.k > a.peak && d.k <= a.peak + 3) s += tx(cx, c.y + 21, d.k - a.peak, `fill="#C2185B" ${sm}`);
     }
     if (hadSex(e)) s += tx(cx, mid(R.sex) + 1, '♥', `font-size="${tiny ? 10 : 14}" fill="${unprotected(e) ? '#C2185B' : '#B9AAB4'}"`);
     if (e.period && e.period !== 'none') {
@@ -100,8 +126,10 @@ export function paperSVG(a, COL) {
         ? `<circle cx="${cx}" cy="${R.fluid.y + R.fluid.h / 2}" r="3" fill="#C62828"/>`
         : `<circle cx="${cx}" cy="${R.fluid.y + R.fluid.h / 2}" r="${Math.min(7, COL / 2.4)}" fill="#C62828" opacity="${PER[e.period] ?? 1}"/>`;
     } else if (e.fluid && FL[e.fluid]) {
-      const f = FL[e.fluid];
-      s += `<rect x="${x + (tiny ? 1 : 2)}" y="${R.fluid.y + 2}" width="${COL - (tiny ? 2 : 4)}" height="${R.fluid.h - 4}" rx="${tiny ? 2 : 3}" fill="${tiny ? FLC_TINY[e.fluid] : f[1]}"/>` + (tiny ? '' : tx(cx, mid(R.fluid), f[0], `font-size="${COL < 26 ? 8 : 10}" font-weight="600" fill="${f[2]}"`));
+      // a chip with its letters when they fit inside the cell; a solid colour chip when they don't
+      const f = FL[e.fluid], cwid = COL - (tiny ? 2 : 4), fz = COL < 26 ? 8 : 10;
+      const fits = !tiny && f[0].length * fz * 0.68 + 3 <= cwid;
+      s += `<rect x="${x + (COL - cwid) / 2}" y="${R.fluid.y + 3}" width="${cwid}" height="${R.fluid.h - 6}" rx="3" fill="${fits ? f[1] : FLC_TINY[e.fluid]}"/>` + (fits ? tx(cx, mid(R.fluid), f[0], `font-size="${fz}" font-weight="600" fill="${f[2]}"`) : '');
     }
     const dot = (r) => `<circle cx="${cx}" cy="${r.y + r.h / 2}" r="${Math.min(4, COL / 3)}" fill="#2A1630"/>`;
     if (e.sensation) s += tiny ? dot(R.sens) : tx(cx, mid(R.sens), SENS[e.sensation] || '?', `fill="#2A1630" ${fs}`);
