@@ -17,6 +17,7 @@ import { toast } from './ui/dialogs.js';
 import { $, desk, landscape } from './ui/util.js';
 import { printHTML } from './ui/screens/chart.js';
 import { initScrub } from './ui/scrub.js';
+import { initAxisLock } from './ui/axislock.js';
 import { add } from './logic/dates.js';
 import { roundTemp } from './logic/temp.js';
 import { addLabel as exAddLabel } from './ui/sheets/exercise.js';
@@ -139,6 +140,18 @@ document.addEventListener('keydown', (ev) => {
 }
 
 initScrub();
+initAxisLock();
+
+/* the rotated chart is sized from the real window, not 100vh (taller than what Safari shows) */
+const sizeVars = () => {
+  const r = document.documentElement.style;
+  r.setProperty('--vw', innerWidth + 'px');
+  r.setProperty('--vh', innerHeight + 'px');
+};
+sizeVars();
+addEventListener('resize', sizeVars);
+addEventListener('orientationchange', () => { sizeVars(); setTimeout(sizeVars, 300); });
+if (window.visualViewport) visualViewport.addEventListener('resize', sizeVars);
 
 // paper chart: shade the label column's edge once day columns scroll under it
 document.addEventListener('scroll', (ev) => {

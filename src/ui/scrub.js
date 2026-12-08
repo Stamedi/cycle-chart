@@ -1,7 +1,7 @@
 // The Curve view's selected day and scrubbing.
 //
 // The selection is painted on top of the grid (paintSel), never baked into the SVGs:
-// a thin guide line inside the plot, a ring on the day's dot with a label above it,
+// a thin guide line inside the plot, a ring on the day's dot, its label in the strip above the plot,
 // the day's Period / fluid and Sex markers grown a little, and a soft tint on its
 // column of the symptoms table. render() paints it after every redraw; while you
 // scrub, only paintSel and the selected-day card are updated (a full redraw would
@@ -30,26 +30,26 @@ function geo(grid) {
 
 /** Paint day k as the selection on grid g (a geo() result). */
 export function paintSel(g, k) {
-  const { grid, lw, cw, top, bot } = g, x = lw + cw * (k + 0.5), y = g.ys[k];
+  const { grid, lw, cw } = g, x = lw + cw * (k + 0.5);
   const px = (el, css) => Object.entries(css).forEach(([k, v]) => el.style.setProperty(k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase()), v));
+  // the curve's own coordinates, moved down past the label strip above it
+  const gr = grid.getBoundingClientRect(), oy = grid.querySelector('.cvsvg').getBoundingClientRect().top - gr.top;
+  const top = oy + g.top, bot = oy + g.bot, y = g.ys[k] == null ? null : oy + g.ys[k];
   px(grid.querySelector('.cgguide'), { left: x - 0.5 + 'px', top: top + 'px', height: bot - top + 'px' });
   const ring = grid.querySelector('.cgring'), rr = g.r * 1.4 + 4; // an enlarged dot (1.4×) with a ring
   if (y == null) ring.style.display = 'none';
   else px(ring, { display: '', left: x - rr + 'px', top: y - rr + 'px', width: 2 * rr + 'px', height: 2 * rr + 'px', '--c': RING[g.cs[k]] || RING.l, '--d': 2 * g.r * 1.4 + 'px' });
   grid.querySelectorAll('.mk.on').forEach((m) => m.classList.remove('on'));
   grid.querySelectorAll(`.mk[data-k="${k}"]`).forEach((m) => m.classList.add('on'));
-  const t = grid.querySelector('.symsvg').getBoundingClientRect(), gr = grid.getBoundingClientRect();
+  const t = grid.querySelector('.symsvg').getBoundingClientRect();
   px(grid.querySelector('.cgtint'), { left: lw + cw * k + 'px', width: cw + 'px', top: t.top - gr.top + 'px', height: t.height + 'px' });
-  // the label sits above the dot (below it if there's no room), kept inside the card's edges
-  const tip = grid.querySelector('.cgtip'), info = selInfo(add(g.start, k));
-  tip.textContent = `${info.title} · ${info.temp}`;
-  const half = tip.offsetWidth / 2, W = grid.offsetWidth, edge = 12; // the card has 16px padding
-  const ay = y == null ? top + 4 : y, above = ay - rr - 6 - tip.offsetHeight >= -edge;
-  px(tip, {
-    left: Math.max(half - edge, Math.min(W - half + edge, x)) + 'px',
-    top: (above ? ay - rr - 6 : ay + rr + 6) + 'px',
-    transform: above ? 'translate(-50%,-100%)' : 'translate(-50%,0)',
-  });
+  // the label lives in the strip above the plot: it follows the day across, kept over the day columns
+  const tip = grid.querySelector('.cgtip'), info = selInfo(add(g.start, k)), W = grid.offsetWidth;
+  tip.textContent = `${info.title} · ${info.temp} ›`;
+  tip.setAttribute('aria-label', `Edit ${info.title}`);
+  tip.style.maxWidth = W - lw + 'px';
+  const half = tip.offsetWidth / 2;
+  px(tip, { left: Math.max(lw + half, Math.min(W - half, x)) + 'px' });
   grid.dataset.sel = k;
 }
 

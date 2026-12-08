@@ -44,6 +44,9 @@ export const tempOK = (e) => validTemp(e) != null;
 export const symptomsOf = (e) => Object.keys(e.symptoms || {});
 export const symLabel = (id) => (ctx.S.settings.symptoms.find((s) => s.id === id) || { label: id }).label;
 export const visibleSymptoms = () => ctx.S.settings.symptoms.filter((s) => !s.hidden);
+/** A symptom row's name on the charts: long default names shortened (the edit list keeps the full name). */
+const CHART_SHORT = { 'Breast tenderness': 'Breasts' };
+export const chartLabel = (s) => CHART_SHORT[s.label] || s.label;
 export const tagLabel = (id) => (ctx.S.settings.noteTags.find((t) => t.id === id) || { label: id }).label;
 export const hadSex = (e) => (e.intimacy || []).length > 0;
 export const unprotected = (e) => (e.intimacy || []).some(isUnprotected);

@@ -127,8 +127,6 @@ nav.tabs button.on{color:var(--acc)}
 .banner{padding:10px 12px;border-radius:14px;background:#FFF1E6;color:#8A3B00;font-size:13px;font-weight:600;margin-top:12px}
 
 /* chart */
-.tipbar{margin:0 16px;padding:10px 12px;border-radius:14px;background:var(--ink);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:8px;border:0;width:calc(100% - 32px);text-align:left}
-.tipbar span{font-size:13px;opacity:.85}.tipbar b{font-size:15px}
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mut);padding:0 4px}
 .sw{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:-1px;margin-right:4px}
 .stat{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -144,7 +142,15 @@ nav.tabs button.on{color:var(--acc)}
 .snapin{position:relative;width:max-content}
 .snapin>svg{display:block}
 .snaps{position:absolute;inset:0;pointer-events:none}
-.snaps i{position:absolute;top:0;width:1px;height:1px;scroll-snap-align:start}
+.snaps i{position:absolute;top:0;bottom:0;scroll-snap-align:start}
+/* paper chart label column: one box per row, long names end in an ellipsis inside it */
+.plab{position:relative;font-size:12px;color:#8A7A8E}
+.plab .pl{position:absolute;left:0;right:0;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-right:1px solid #DCCFD8;border-bottom:1px solid rgba(42,22,48,.06)}
+.plab .pdeg{height:16px;line-height:16px;font-size:11px;border:0;right:auto}
+/* section headings: a full-width band; the name may run on across it into the day columns */
+.plab .plh{position:absolute;left:0;right:0;padding:0 8px;background:#F7F2F5;font-size:10.5px;font-weight:700;color:#2A1630;letter-spacing:.2px;white-space:nowrap;overflow:visible;z-index:1}
+.plab .ptick{position:absolute;right:8px;font-size:11px;line-height:14px}
+.plab .ptick.b{font-weight:700;color:#2A1630}
 svg text{font-family:var(--font)}
 
 /* calendar */
@@ -193,12 +199,16 @@ svg text{font-family:var(--font)}
 /* rotated paper chart */
 .rot{position:fixed;inset:0;z-index:30;background:var(--bg);display:none}
 .rot.open{display:block}
-.rot .inner{position:absolute;top:0;left:0;width:100vh;height:100vw;transform:translateX(100vw) rotate(90deg);transform-origin:0 0;display:flex;flex-direction:column}
-@media (orientation:landscape){.rot .inner{width:100vw;height:100vh;transform:none}}
-.rot .rh{display:flex;align-items:center;gap:10px;padding:10px calc(12px + env(safe-area-inset-right)) 10px calc(12px + env(safe-area-inset-left));background:#fff;border-bottom:1px solid var(--line)}
+/* sized from the real window (--vw / --vh, set by main.js from innerWidth / innerHeight), never 100vh:
+   in Safari 100vh is taller than what's visible, which pushed the − / + buttons off-screen.
+   Portrait turns the page a quarter: its left edge is the phone's top (notch), its right edge the bottom. */
+.rot .inner{position:absolute;top:0;left:0;width:var(--vh,100vh);height:var(--vw,100vw);transform:translateX(var(--vw,100vw)) rotate(90deg);transform-origin:0 0;display:flex;flex-direction:column;--sl:env(safe-area-inset-top);--sr:env(safe-area-inset-bottom);--sb:0px}
+@media (orientation:landscape){.rot .inner{width:var(--vw,100vw);height:var(--vh,100vh);transform:none;--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right);--sb:env(safe-area-inset-bottom)}}
+.rot .rh{flex:none;display:flex;align-items:center;gap:10px;padding:8px calc(12px + var(--sr)) 8px calc(12px + var(--sl));background:#fff;border-bottom:1px solid var(--line)}
+.rot .rh .round{width:44px;height:44px}
 .rot .rh h2{margin:0;font-size:17px;flex:1}
 .rot .rh h2 small{display:block;font-weight:400;font-size:12px;color:var(--mut);font-family:var(--font)}
-.rot .rb{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding-left:env(safe-area-inset-left)}
+.rot .rb{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;margin:0 var(--sr) 0 var(--sl);padding-bottom:var(--sb);scroll-snap-type:x mandatory;scroll-padding-left:112px}
 .rot .chartwrap{border-top:0;width:max-content;min-width:100%}
 .rot .labels{position:sticky;left:0;z-index:2}
 
@@ -223,10 +233,16 @@ svg text{font-family:var(--font)}
 .cgring{position:absolute;border-radius:50%;background:#fff;border:2px solid var(--c);pointer-events:none;box-sizing:border-box;display:grid;place-items:center}
 .cgring::after{content:"";width:var(--d);height:var(--d);border-radius:50%;background:var(--c)}
 .cgtint{position:absolute;border-radius:4px;background:rgba(194,24,91,.1);pointer-events:none}
-.cgtip{position:absolute;z-index:3;background:var(--ink);color:#fff;font-size:12px;font-weight:600;padding:5px 9px;border-radius:9px;white-space:nowrap;pointer-events:none;box-shadow:0 3px 10px rgba(42,22,48,.22)}
+/* the strip above the plot: ‹ › in the label column, the selected day's label over the day columns */
+.cgstrip{height:32px;flex:none}
+.cgnav{position:relative;z-index:2;display:flex;gap:8px;height:32px;align-items:center}
+.cgnav .round.sm{width:34px;height:32px;border-radius:16px;position:relative}
+.cgnav .round.sm::before{content:"";position:absolute;inset:-6px -4px}
+.cgtip{position:absolute;top:3px;height:26px;transform:translateX(-50%);z-index:3;background:var(--ink);color:#fff;font-size:12px;font-weight:600;padding:0 10px;line-height:26px;border:0;border-radius:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 3px 10px rgba(42,22,48,.22)}
+.symwrap{position:relative}
+.syml{position:absolute;left:0;font-size:12px;color:#2A1630;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .cgrid .mk{transform-box:fill-box;transform-origin:center;transition:transform .12s}
 .cgrid .mk.on{transform:scale(1.3)}
-.selday{display:flex;align-items:center;gap:8px}
 /* sample-data mode banner */
 .demobar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin-bottom:12px;border-radius:14px;background:#FFF4D6;border:1px solid #F0D58A;font-size:13px;color:#5C4600}
 /* Curve view legend: one line, then ⓘ */
@@ -237,7 +253,6 @@ svg text{font-family:var(--font)}
 .irow{display:flex;align-items:center;gap:12px;padding:6px 0;font-size:15px}
 .imark{width:22px;display:flex;justify-content:center;flex:none}
 .isw{display:inline-block;width:8px;border-radius:3px}
-.selday .tipbar{margin:0;width:auto;flex:1;min-width:0;flex-direction:column;align-items:flex-start;gap:2px}
 .pill.dark.on,.pill.on.dark{background:var(--ink);border-color:var(--ink);color:#fff}
 .linkbtn{border:0;background:none;padding:4px 0;color:var(--acc);font-size:13px;font-weight:600}
 
@@ -337,3 +352,6 @@ svg text{font-family:var(--font)}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 @keyframes drawer{from{transform:translateX(40px);opacity:.4}to{transform:none;opacity:1}}
+
+/* nothing shows under the status bar / notch while the page scrolls */
+body::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top);background:var(--bg);z-index:25;pointer-events:none}

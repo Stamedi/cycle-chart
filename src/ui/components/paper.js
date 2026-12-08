@@ -2,7 +2,7 @@
 import { today, dow } from '../../logic/dates.js';
 import { validTemp } from '../../logic/cycle.js';
 import { esc } from '../util.js';
-import { hadSex, unprotected, symptomsOf, visibleSymptoms } from '../ctx.js';
+import { hadSex, unprotected, symptomsOf, visibleSymptoms, chartLabel } from '../ctx.js';
 
 const FL = { dry: ['—', '#fff', '#999'], sticky: ['St', '#FFF3C4', '#8A6D00'], creamy: ['Cr', '#DBEAFE', '#1E4F9C'], eggwhite: ['EW', '#B2EBF2', '#00606B'] };
 // stronger fill colours for compact columns, where there's no room for the St/Cr/EW letters
@@ -14,9 +14,10 @@ const FIRM = { firm: 'F', medium: 'M', soft: 'S' };
 const LEVEL_OP = { mild: 0.6, moderate: 0.8, strong: 1 };
 
 const DOW3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-export const PAPER_LW = 100;
+export const PAPER_LW = 112;
+const GRID = 'rgba(42,22,48,.06)';
 
-/** Returns {L: labels svg, s: grid svg} for cycle analysis a with day columns COL px wide. */
+/** Returns {L: label column html, s: grid svg, H: height} for cycle analysis a with day columns COL px wide. */
 export function paperSVG(a, COL) {
   const SH = 9, LW = PAPER_LW, T0 = today(), n = a.days.length;
   const temps = a.days.map((d) => d.e.temp).filter((t) => t != null);
@@ -39,7 +40,7 @@ export function paperSVG(a, COL) {
     { key: 'sex', h: 20, label: 'Intercourse' },
     head('Symptoms & activity'),
     { key: 'ex', h: 18, label: 'Exercise' }, { key: 'notes', h: 19, label: 'Notes' },
-    ...visibleSymptoms().map((s) => ({ key: 'sym:' + s.id, h: 17, label: s.label })),
+    ...visibleSymptoms().map((s) => ({ key: 'sym:' + s.id, h: 17, label: chartLabel(s) })),
   ];
   let y = 0;
   const R = {};
@@ -50,40 +51,40 @@ export function paperSVG(a, COL) {
   const mid = (r) => r.y + r.h / 2 + 4;
   const on = (t, step) => Math.abs(t / step - Math.round(t / step)) < 1e-6;
 
-  // labels: left-aligned, 12px, muted; section headings small and dark on a tinted band
-  // overflow visible: a section heading may run on across its band into the day columns
-  let L = `<svg width="${LW}" height="${H}" font-size="12" fill="#8A7A8E" style="overflow:visible;display:block">`;
+  // labels: html, so a long name ends in an ellipsis inside its row; section headings are
+  // full-width bands (they continue across the day columns, with no grid behind them)
+  const px = (v) => `${+v.toFixed(2)}px`;
+  let L = `<div class="plab" style="width:${LW}px;height:${H}px">`;
   rows.forEach((r) => {
-    if (r.head) L += `<rect x="0" y="${r.y}" width="${LW}" height="${r.h}" fill="#F7F2F5"/>` + tx(8, r.y + 14, esc(r.label), 'font-size="10.5" font-weight="700" fill="#2A1630" letter-spacing=".2"');
-    else if (r.label) L += tx(8, mid(r), esc(r.label.length > 14 ? r.label.slice(0, 13) + '…' : r.label));
-    L += `<line x1="0" x2="${LW}" y1="${r.y + r.h}" y2="${r.y + r.h}" stroke="#F0E9EE"/>`;
-    // the column's right divider, left open on heading bands
-    if (!r.head) L += `<line x1="${LW - 0.5}" x2="${LW - 0.5}" y1="${r.y}" y2="${r.y + r.h}" stroke="#DCCFD8"/>`;
+    const box = `top:${px(r.y)};height:${px(r.h)};line-height:${px(r.h)}`;
+    L += r.head ? `<div class="plh" style="${box}">${esc(r.label)}</div>` : `<div class="pl" style="${box}">${esc(r.label)}</div>`;
   });
-  L += tx(8, R.temp.y + 12, '°C', 'font-size="11"');
+  L += `<div class="pl pdeg" style="top:${R.temp.y + 4}px">°C</div>`;
   // axis: every 0.2 °C only, 37.0 bold
   for (let k = 0; k <= steps; k++) {
     const t = tmax - k * 0.05;
-    if (on(t, 0.2)) L += tx(LW - 8, ty(t) + 4, t.toFixed(1), `text-anchor="end" font-size="11" ${Math.abs(t - 37) < 1e-6 ? 'font-weight="700" fill="#2A1630"' : ''}`);
+    if (on(t, 0.2)) L += `<div class="ptick${Math.abs(t - 37) < 1e-6 ? ' b' : ''}" style="top:${px(ty(t) - 7)}">${t.toFixed(1)}</div>`;
   }
-  L += '</svg>';
+  L += '</div>';
 
   let s = `<svg width="${W}" height="${H}" font-size="11" text-anchor="middle">`;
-  rows.forEach((r) => { if (r.head) s += `<rect x="0" y="${r.y}" width="${W}" height="${r.h}" fill="#F7F2F5"/>`; });
+  const top = R.fluid.y; // where the sign rows start: no vertical lines from here, alternate columns tinted instead
   a.days.forEach((d) => {
     const x = d.k * COL;
-    if (d.e.fertile) s += `<rect x="${x}" y="${R.temp.y}" width="${COL}" height="${TH}" fill="#FDF1F6"/><rect x="${x}" y="${R.fert.y}" width="${COL}" height="${R.fert.h}" fill="#F06292"/>`;
+    if (d.k % 2) s += `<rect x="${x}" y="${top}" width="${COL}" height="${H - top}" fill="rgba(42,22,48,.022)"/>`;
+    if (d.e.fertile) s += `<rect x="${x}" y="${R.temp.y}" width="${COL}" height="${TH}" fill="#FCE4EF"/><rect x="${x}" y="${R.fert.y}" width="${COL}" height="${R.fert.h}" fill="#FCE4EF"/>`;
     if (d.date === T0) s += `<rect x="${x}" y="0" width="${COL}" height="${H}" fill="rgba(255,193,7,.12)"/>`;
     if (d.date > T0) s += `<rect x="${x}" y="0" width="${COL}" height="${H}" fill="rgba(42,22,48,.02)"/>`;
   });
-  // grid: 0.2 lines visible, 0.1 and 0.05 lighter, 37.0 stronger
+  // grid: 0.1 lines, the 0.05 halves fainter, 37.0 stronger
   for (let k = 0; k <= steps; k++) {
     const t = tmax - k * 0.05, yy = ty(t), is37 = Math.abs(t - 37) < 1e-6;
-    const c = is37 ? '#C9BAC4' : on(t, 0.2) ? '#EAE1E7' : on(t, 0.1) ? '#F3EDF1' : '#F8F4F7';
-    s += `<line x1="0" x2="${W}" y1="${yy}" y2="${yy}" stroke="${c}" ${is37 ? 'stroke-width="1.2"' : ''}/>`;
+    s += `<line x1="0" x2="${W}" y1="${yy}" y2="${yy}" stroke="${is37 ? '#C9BAC4' : on(t, 0.1) ? GRID : 'rgba(42,22,48,.03)'}" ${is37 ? 'stroke-width="1.2"' : ''}/>`;
   }
-  rows.forEach((r) => { s += `<line x1="0" x2="${W}" y1="${r.y + r.h}" y2="${r.y + r.h}" stroke="#F0E9EE"/>`; });
-  for (let k = 0; k <= n; k++) s += `<line x1="${k * COL}" x2="${k * COL}" y1="0" y2="${H}" stroke="#F3EDF1"/>`;
+  rows.forEach((r) => { s += `<line x1="0" x2="${W}" y1="${r.y + r.h - 0.5}" y2="${r.y + r.h - 0.5}" stroke="${GRID}"/>`; });
+  for (let k = 0; k <= n; k++) s += `<line x1="${k * COL}" x2="${k * COL}" y1="0" y2="${top}" stroke="${GRID}"/>`;
+  // section headings last: a clean band with nothing behind it
+  rows.forEach((r) => { if (r.head) s += `<rect x="0" y="${r.y}" width="${W}" height="${r.h}" fill="#F7F2F5"/>`; });
   if (a.coverline != null) s += `<line x1="0" x2="${W}" y1="${ty(a.coverline)}" y2="${ty(a.coverline)}" stroke="#1565C0" stroke-width="1.5" stroke-dasharray="5 3"/>`;
   if (a.shift) s += `<line x1="${a.shift.first * COL}" x2="${a.shift.first * COL}" y1="${R.temp.y}" y2="${R.temp.y + TH}" stroke="#1565C0" stroke-width="1.5"/>`;
   const pts = a.days.filter((d) => validTemp(d.e) != null).map((d) => `${d.k * COL + COL / 2},${ty(d.e.temp)}`);
@@ -102,10 +103,13 @@ export function paperSVG(a, COL) {
     const x = d.k * COL, cx = x + COL / 2, e = d.e, hd = R.hd;
     // one header cell: cycle day bold, the date small underneath (shorter in narrow columns)
     const dd = +d.date.slice(8), mm = +d.date.slice(5, 7), w3 = DOW3[dow(d.date)];
+    // day numbers: regular weight, bold only for today and peak day; smaller in narrow columns so they never touch
+    const strong = d.date === T0 || d.k === a.peak, dw = `fill="#2A1630" ${strong ? 'font-weight="700"' : ''}`;
+    const dfs = COL >= 26 ? 12 : COL >= 17 ? 11 : 9.5;
     if (tiny) {
-      if (every5(d.k)) s += tx(cx, hd.y + 12, d.cd, 'font-weight="700" fill="#2A1630" font-size="9"') + tx(cx, hd.y + 23, dd, 'font-size="8" fill="#8A7A8E"');
+      if (every5(d.k)) s += tx(cx, hd.y + 12, d.cd, `${dw} font-size="9"`) + tx(cx, hd.y + 23, dd, 'font-size="8" fill="#8A7A8E"');
     } else {
-      s += tx(cx, hd.y + 15, d.cd, 'font-weight="700" fill="#2A1630" font-size="12"');
+      s += tx(cx, hd.y + 15, d.cd, `${dw} font-size="${dfs}"`);
       if (COL >= 46) s += tx(cx, hd.y + 28, `${w3} ${dd}/${mm}`, 'font-size="9" fill="#8A7A8E"');
       else if (COL >= 30) s += tx(cx, hd.y + 26, w3, 'font-size="9" fill="#8A7A8E"') + tx(cx, hd.y + 36, `${dd}/${mm}`, 'font-size="9" fill="#8A7A8E"');
       else {
@@ -127,7 +131,7 @@ export function paperSVG(a, COL) {
         : `<circle cx="${cx}" cy="${R.fluid.y + R.fluid.h / 2}" r="${Math.min(7, COL / 2.4)}" fill="#C62828" opacity="${PER[e.period] ?? 1}"/>`;
     } else if (e.fluid && FL[e.fluid]) {
       // a chip with its letters when they fit inside the cell; a solid colour chip when they don't
-      const f = FL[e.fluid], cwid = COL - (tiny ? 2 : 4), fz = COL < 26 ? 8 : 10;
+      const f = FL[e.fluid], cwid = COL - (COL < 20 ? 2 : 4), fz = COL < 26 ? 8 : 10;
       const fits = !tiny && f[0].length * fz * 0.68 + 3 <= cwid;
       s += `<rect x="${x + (COL - cwid) / 2}" y="${R.fluid.y + 3}" width="${cwid}" height="${R.fluid.h - 6}" rx="3" fill="${fits ? f[1] : FLC_TINY[e.fluid]}"/>` + (fits ? tx(cx, mid(R.fluid), f[0], `font-size="${fz}" font-weight="600" fill="${f[2]}"`) : '');
     }
@@ -135,7 +139,7 @@ export function paperSVG(a, COL) {
     if (e.sensation) s += tiny ? dot(R.sens) : tx(cx, mid(R.sens), SENS[e.sensation] || '?', `fill="#2A1630" ${fs}`);
     if (e.cervix && e.cervix.firmness) s += tiny ? dot(R.cervix) : tx(cx, mid(R.cervix), FIRM[e.cervix.firmness] || '?', 'fill="#2A1630"');
     if (e.ovulatoryPain) s += tx(cx, mid(R.ovp), '×', `font-size="${tiny ? 11 : 14}" fill="#2A1630"`);
-    if (d.k === a.peak) s += tx(cx, mid(R.fert), tiny ? 'P' : 'PK', `font-weight="700" fill="${e.fertile ? '#fff' : '#C2185B'}" ${tiny ? 'font-size="8"' : fs}`);
+    if (d.k === a.peak) s += tx(cx, mid(R.fert), tiny ? 'P' : 'PK', `font-weight="700" fill="#C2185B" ${tiny ? 'font-size="8"' : fs}`);
     if ((e.exercise || []).length) s += `<circle cx="${cx}" cy="${R.ex.y + R.ex.h / 2}" r="${Math.min(4, COL / 3)}" fill="#2E7D5B"/>`;
     if (e.notes || e.supplements || (e.noteTags || []).length) s += tiny ? `<circle cx="${cx}" cy="${R.notes.y + R.notes.h / 2}" r="${Math.min(4, COL / 3)}" fill="#6B5870"/>` : tx(cx, mid(R.notes), '✎', 'fill="#6B5870"');
     const pad = Math.min(4, COL / 6);
@@ -149,5 +153,5 @@ export function paperSVG(a, COL) {
     const x = (a.fertEnd + 1) * COL;
     s += `<line x1="${x}" x2="${x}" y1="${R.fert.y}" y2="${R.fert.y + R.fert.h}" stroke="#2E7D32" stroke-width="3"/>`;
   }
-  return { L, s: s + '</svg>' };
+  return { L, s: s + '</svg>', H };
 }

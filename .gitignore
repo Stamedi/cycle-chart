@@ -4,3 +4,4 @@ cycle-chart-backup-*.json
 node_modules/
 dist/
 dev-dist/
+shots/

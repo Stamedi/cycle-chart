@@ -3,7 +3,7 @@ import { cycleStats, fertEndReason, fertEndWaiting } from '../../logic/cycle.js'
 import { ctx, U, E, A } from '../ctx.js';
 import { svgI, IC } from '../icons.js';
 import { curveDays, chartGrid } from '../components/curve.js';
-import { paperSVG } from '../components/paper.js';
+import { paperSVG, PAPER_LW } from '../components/paper.js';
 import { fitCol } from '../gestures.js';
 import { desk } from '../util.js';
 import { dayDetail } from './calendar.js';
@@ -26,8 +26,8 @@ export function vChart() {
       U.csel = w.length ? w[w.length - 1].date : days[Math.min(days.length - 1, (cdT || 1) - 1)].date;
     }
     if (!days.some((x) => x.e.temp != null)) h += '<div class="note" style="margin:0">No temperatures in this cycle yet – log one on Today and the curve starts here.</div>';
-    h += `<div class="card cgcard">${selDayHTML()}
-      ${chartGrid(a, days, W - 32, U.csel, true)}
+    h += `<div class="card cgcard">
+      ${chartGrid(a, days, W - 32, U.csel, true, selDayHTML())}
       ${curveLegend(a)}</div>`;
   } else {
     h += paperCard(a, W);
@@ -54,12 +54,11 @@ export function canStep(d, v) {
   return v < 0 ? !!ctx.S.cycles.length && d > A(0).start : d < today();
 }
 
-/** The selected-day card above the curve (phone) or below it (desktop), with ‹ › to move one day. */
+/** ‹ › to move the selected day (phone: in the strip above the curve), or the day's card below the curve (desktop). */
 export function selDayHTML() {
   const d = U.csel, b = (v) => `<button class="round sm" data-act="cday" data-arg="${v}" aria-label="${v < 0 ? 'Previous' : 'Next'} day" ${canStep(d, v) ? '' : 'disabled'}>${svgI(v < 0 ? IC.left : IC.right, '#2A1630', 18)}</button>`;
   if (desk()) return `<div id="selday">${dayDetail(d, b(-1) + b(1))}</div>`;
-  const { title, val } = selInfo(d);
-  return `<div id="selday" class="selday">${b(-1)}<button class="tipbar" data-act="cedit"><span>${title} ›</span><b>${val}</b></button>${b(1)}</div>`;
+  return `<div id="selday" class="cgnav">${b(-1)}${b(1)}</div>`;
 }
 
 /** Date · CD and the temperature reading for a chart day. */
@@ -69,18 +68,18 @@ export function selInfo(d) {
   return { title: `${nice(d)} · CD ${sk + 1}`, val, temp: se.temp == null ? 'no temp' : se.temp.toFixed(2) + ' °C' };
 }
 
-/** The paper grid with one snap point per whole day column, so scrolling never stops on a half-cut column. */
+/** The paper grid with one snap target per whole day column, so scrolling never stops on a half-cut column. */
 function snapGrid(svg, n, col) {
   if (col !== Math.round(col)) return svg; // the whole cycle fits; nothing to snap
   let p = '';
-  for (let k = 0; k < n; k++) p += `<i style="left:${k * col}px"></i>`;
+  for (let k = 0; k < n; k++) p += `<i style="left:${k * col}px;width:${col}px"></i>`;
   return `<div class="snapin">${svg}<div class="snaps" aria-hidden="true">${p}</div></div>`;
 }
 
 /** The portrait paper chart card with its range choices, shared by Chart and Calendar. */
 export function paperCard(a, W) {
   // day columns sized so the chosen range fits beside the frozen labels
-  const avail = W - 101, span = { cycle: a.days.length, '2w': 14, '1w': 7 }[U.prange] || 14;
+  const avail = W - PAPER_LW - 1, span = { cycle: a.days.length, '2w': 14, '1w': 7 }[U.prange] || 14;
   U.pcol = U.prange === 'cycle' ? Math.max(6, avail / span) : Math.max(12, Math.floor(avail / span));
   const { L, s } = paperSVG(a, U.pcol);
   const rb = (v, t) => `<button class="pill sm ${U.prange === v ? 'on dark' : ''}" data-act="prange" data-arg="${v}" aria-pressed="${U.prange === v}">${t}</button>`;
@@ -88,19 +87,19 @@ export function paperCard(a, W) {
     <div class="between" style="padding:0 12px 10px;gap:8px"><span class="hint">Tap a day to edit it</span>
     <div class="row" style="gap:6px;flex:none"><button class="pill sm" data-act="ptoday">Today</button><button class="round sm" data-act="rot" data-arg="1" aria-label="Rotate to landscape">${svgI(IC.rotate, '#2A1630', 20)}</button></div></div>
     <div class="pills" style="padding:0 12px 12px;flex-wrap:nowrap">${rb('cycle', 'Whole cycle')}${rb('2w', '2 weeks')}${rb('1w', '1 week')}</div>
-    <div class="chartwrap"><div class="labels">${L}</div><div class="pscroll" ${U.prange === 'cycle' ? '' : `style="flex:none;width:${span * U.pcol}px"`}>${snapGrid(s, a.days.length, U.pcol)}</div></div></div>
+    <div class="chartwrap"><div class="labels">${L}</div><div class="pscroll" data-col="${U.pcol}" ${U.prange === 'cycle' ? '' : `style="flex:none;width:${span * U.pcol}px"`}>${snapGrid(s, a.days.length, U.pcol)}</div></div></div>
     <div class="legend"><span>Count: <b style="color:#1565C0">temp</b> · <b style="color:#C2185B">peak</b></span><span>♥ intercourse (grey = protected)</span><span>St Cr EW = sticky, creamy, eggwhite</span><span>D St M W L = sensation</span><span><span class="sw" style="background:#2E7D32"></span>end of fertile phase</span><span>Turn the phone sideways for the whole cycle</span></div>`;
 }
 
 export function rotHTML() {
   // the rotated view is as wide as the phone is long; fit the whole cycle into it
   const a = A(U.ci), long = matchMedia('(orientation: landscape)').matches ? innerWidth : innerHeight;
-  U.rotFit = fitCol(long - 16, 100, a.days.length);
-  const { L, s } = paperSVG(a, U.rotCol || U.rotFit), endD = a.next ? add(a.next, -1) : today();
+  U.rotFit = fitCol(long - 16, PAPER_LW, a.days.length);
+  const col = U.rotCol || U.rotFit, { L, s } = paperSVG(a, col), endD = a.next ? add(a.next, -1) : today();
   return `<div class="rh"><button class="round sm" data-act="rot" data-arg="0" aria-label="Back to portrait">${svgI(IC.left, '#2A1630', 20)}</button>
     <h2 class="disp">Cycle ${U.ci + 1} · whole cycle<small>${short(a.start)} – ${short(endD)}${a.peak != null ? ' · peak CD ' + (a.peak + 1) : ''}${a.shift ? ' · shift CD ' + (a.shift.first + 1) : ''}${a.coverline != null ? ' · coverline ' + a.coverline.toFixed(2) : ''}</small></h2>
     <button class="round sm" data-act="pzoom" data-arg="-1" aria-label="Zoom out">−</button><button class="round sm" data-act="pzoom" data-arg="1" aria-label="Zoom in">+</button></div>
-    <div class="rb"><div class="chartwrap"><div class="labels">${L}</div><div>${s}</div></div></div>`;
+    <div class="rb" data-col="${col}"><div class="chartwrap"><div class="labels">${L}</div><div>${snapGrid(s, a.days.length, col)}</div></div></div>`;
 }
 
 /** The TCOYF results for cycle a as stat rows: peak, shift, coverline, fertile end, luteal, length. */
@@ -153,7 +152,7 @@ export function deskPaper(a, sel) {
   return `<div class="card" style="padding:12px 0 0;overflow:hidden">
     <div class="between" style="padding:0 16px 10px"><span class="hint">Click a day to see it below · Ctrl/⌘ + scroll to zoom</span>
     <div class="row" style="gap:6px"><button class="round sm" data-act="dzoom" data-arg="-1" aria-label="Zoom out">−</button><button class="round sm" data-act="dzoom" data-arg="1" aria-label="Zoom in">+</button></div></div>
-    <div class="chartwrap"><div class="labels">${L}</div><div class="pscroll">${snapGrid(s, a.days.length, U.dcol)}</div></div></div>
+    <div class="chartwrap"><div class="labels">${L}</div><div class="pscroll" data-col="${U.dcol}">${snapGrid(s, a.days.length, U.dcol)}</div></div></div>
     <div class="legend"><span>Count: <b style="color:#1565C0">temp</b> · <b style="color:#C2185B">peak</b></span><span>♥ intercourse (grey = protected)</span><span>St Cr EW = sticky, creamy, eggwhite</span><span>D St M W L = sensation</span><span><span class="sw" style="background:#2E7D32"></span>end of fertile phase</span></div>
     ${sel ? dayDetail(sel) : ''}`;
 }
@@ -163,9 +162,9 @@ export function printHTML() {
   if (!ctx.S.cycles.length) return '';
   const k = U.ci != null && U.ci >= 0 ? U.ci : ctx.S.cycles.length - 1, a = A(k), T0 = today();
   const endD = a.next ? add(a.next, -1) : T0, n = a.days.length;
-  const col = Math.max(8, Math.min(28, Math.floor((1040 - 100) / n)));
-  const { L, s } = paperSVG(a, col), H = +(/height="([\d.]+)"/.exec(L) || [0, 600])[1];
-  const zoom = Math.min(1, 1040 / (100 + n * col), 680 / (H + 44));
+  const col = Math.max(8, Math.min(28, Math.floor((1040 - PAPER_LW) / n)));
+  const { L, s, H } = paperSVG(a, col);
+  const zoom = Math.min(1, 1040 / (PAPER_LW + n * col), 680 / (H + 44));
   return `<div style="zoom:${zoom.toFixed(3)}"><h1>Cycle ${k + 1} · ${short(a.start)} – ${short(endD)}${a.len ? ' · ' + a.len + ' days' : ''}<small>${[a.peak != null && 'Peak CD ' + (a.peak + 1), a.shift && 'Shift CD ' + (a.shift.first + 1), a.coverline != null && 'Coverline ' + a.coverline.toFixed(2) + ' °C', a.fertEnd != null && 'Fertile phase ended evening of CD ' + (a.fertEnd + 1)].filter(Boolean).join(' · ')}</small></h1>
     <div class="chartwrap"><div class="labels">${L}</div><div>${s}</div></div></div>`;
 }

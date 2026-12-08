@@ -2,7 +2,7 @@
 import { today, diff } from '../../logic/dates.js';
 import { validTemp } from '../../logic/cycle.js';
 import { esc } from '../util.js';
-import { hadSex, unprotected, symptomsOf, visibleSymptoms } from '../ctx.js';
+import { hadSex, unprotected, visibleSymptoms, chartLabel } from '../ctx.js';
 
 export const FLC = { dry: '#D8CBD4', sticky: '#E0B83C', creamy: '#7FA7E0', eggwhite: '#4FB3BF' };
 const PER_OP = { spotting: 1, light: 0.5, medium: 0.75, heavy: 1 };
@@ -17,24 +17,27 @@ export function curveDays(a) {
 }
 
 /** Width of the shared label column: y-axis, lane names and symptom names. */
-export const LW = 96;
+export const LW = 112;
 
 /**
  * The curve, the Fluid / Sex lanes and the symptoms table in one grid: all three
- * use the same 96 px label column and the same day columns, so a day lines up
+ * use the same 112 px label column and the same day columns, so a day lines up
  * from top to bottom. One invisible overlay on top handles taps and scrubbing.
+ * Above the plot, a 32 px strip holds the selected day's label (it follows the day,
+ * and never covers data) and, on the phone, ‹ › in the label column (`nav`).
  */
-export function chartGrid(a, days, W, sel, editRows) {
+export function chartGrid(a, days, W, sel, editRows, nav = '') {
   const n = days.length, cw = (W - LW) / n, si = Math.max(0, days.findIndex((x) => x.date === sel));
   const c = curveSVG(a, days, W);
   // the selection (guide line, ring, label, lane markers, table tint) is drawn on top by scrub.js → paintSel
   return `<div class="cgrid" data-lw="${LW}" data-cw="${cw}" data-n="${n}" data-start="${days[0].date}" data-sel="${si}"
       data-top="${c.top}" data-bot="${c.bot}" data-r="${c.r}" data-ys="${c.ys.map((v) => (v == null ? '' : v.toFixed(1))).join(',')}" data-cs="${c.cs.join(',')}">
+    <div class="cgstrip">${nav}</div>
     ${c.svg}${marksSVG(a, days, W)}
     <div class="cghead"><h2 class="sect">Symptoms & activity</h2>${editRows ? '<button class="linkbtn" data-act="tab" data-arg="set">Edit rows</button>' : ''}</div>
     ${symSVG(a, days, W)}
     <div class="cgtint"></div><div class="cgguide"></div><div class="cgring"></div>
-    <div class="cgtip"></div>
+    <button class="cgtip" data-act="cedit"></button>
     <div class="cgov" aria-hidden="true"></div></div>`;
 }
 
@@ -47,7 +50,7 @@ function curveSVG(a, days, W) {
     hi = Math.max(hi, Math.ceil((Math.max(...temps) + 0.05) * 10) / 10);
   }
   const cw = (W - LW) / n, X = (k) => LW + cw * (k + 0.5), Y = (t) => top + ((hi - t) / (hi - lo)) * (bot - top);
-  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Temperature curve" style="display:block">`;
+  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="cvsvg" role="img" aria-label="Temperature curve" style="display:block">`;
   if (a.fert) {
     const x1 = LW + cw * a.fert[0], x2 = LW + cw * (a.fert[1] + 1);
     s += `<rect x="${x1}" y="${top - 2}" width="${x2 - x1}" height="${bot - top + 4}" rx="6" fill="#FCE4EF"/><text x="${x1 + 4}" y="${top - 6}" font-size="11" font-weight="600" fill="#C2185B">Fertile · CD ${a.fert[0] + 1}–${a.fert[1] + 1}</text>`;
@@ -112,20 +115,22 @@ function symSVG(a, days, W) {
     { l: 'Exercise', f: (e) => ((e.exercise || []).length ? 1 : 0), c: '#2E7D5B' },
     { l: 'Notes', f: (e) => (e.notes || (e.noteTags || []).length || e.supplements ? 1 : 0), c: '#6B5870' },
     ...visibleSymptoms().map((s) => ({
-      l: s.label, c: s.color || '#D9822B',
+      l: chartLabel(s), c: s.color || '#D9822B',
       f: (e) => (e.symptoms && s.id in e.symptoms ? LEVEL_OP[e.symptoms[s.id].level] || 1 : 0),
     })),
   ];
   const n = days.length, cw = (W - LW) / n, RH = 18, H = rows.length * RH + 2;
   const g = Math.min(2, cw * 0.18), cwid = Math.max(2, cw - g), ch = 14;
   let s = `<svg class="symsvg" width="${W}" height="${H}" style="display:block" aria-label="Symptoms and activity by cycle day">`;
+  // row names are html, so a long one ends in an ellipsis inside the label column
+  let names = '';
   rows.forEach((rw, i) => {
     const y = i * RH;
-    s += `<text x="0" y="${y + 13}" font-size="12" fill="#2A1630">${esc(rw.l.length > 14 ? rw.l.slice(0, 13) + '.' : rw.l)}</text>`;
+    names += `<div class="syml" style="top:${y}px;height:${RH}px;line-height:${RH}px;width:${LW - 8}px">${esc(rw.l)}</div>`;
     days.forEach((x) => {
       const v = rw.f(x.e);
       s += `<rect x="${LW + cw * x.k + g / 2}" y="${y + (RH - ch) / 2}" width="${cwid}" height="${ch}" rx="3" fill="${v ? rw.c : '#F1EAEF'}" ${v && v < 1 ? `opacity="${v}"` : ''}/>`;
     });
   });
-  return s + '</svg>';
+  return `<div class="symwrap">${s}</svg>${names}</div>`;
 }
