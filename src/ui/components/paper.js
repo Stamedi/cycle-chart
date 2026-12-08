@@ -14,7 +14,7 @@ const FIRM = { firm: 'F', medium: 'M', soft: 'S' };
 const LEVEL_OP = { mild: 0.6, moderate: 0.8, strong: 1 };
 
 const DOW3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-export const PAPER_LW = 112;
+export const PAPER_LW = 100;
 const GRID = 'rgba(42,22,48,.06)';
 
 /** Returns {L: label column html, s: grid svg, H: height} for cycle analysis a with day columns COL px wide. */
@@ -28,7 +28,7 @@ export function paperSVG(a, COL) {
   }
   const steps = Math.round((tmax - tmin) * 20), TH = steps * SH + SH;
   const tiny = COL < 12;
-  const head = (t) => ({ key: 'h:' + t, h: 20, label: t, head: true });
+  const head = (t) => ({ key: 'h:' + t, h: 18, label: t, head: true });
   const rows = [
     { key: 'hd', h: tiny ? 28 : COL < 46 ? 40 : 34, label: 'Cycle day' },
     head('Temperature'),
@@ -38,7 +38,7 @@ export function paperSVG(a, COL) {
     { key: 'cervix', h: 19, label: 'Cervix' }, { key: 'ovp', h: 17, label: 'Ov. pain' }, { key: 'fert', h: 20, label: 'Fertile / peak' },
     head('Intimacy'),
     { key: 'sex', h: 20, label: 'Intercourse' },
-    head('Symptoms & activity'),
+    head('Symptoms & more'), // the long name doesn't fit the label column
     { key: 'ex', h: 18, label: 'Exercise' }, { key: 'notes', h: 19, label: 'Notes' },
     ...visibleSymptoms().map((s) => ({ key: 'sym:' + s.id, h: 17, label: chartLabel(s) })),
   ];
@@ -53,6 +53,7 @@ export function paperSVG(a, COL) {
 
   // labels: html, so a long name ends in an ellipsis inside its row; section headings are
   // full-width bands (they continue across the day columns, with no grid behind them)
+  // and their names fit inside the label column
   const px = (v) => `${+v.toFixed(2)}px`;
   let L = `<div class="plab" style="width:${LW}px;height:${H}px">`;
   rows.forEach((r) => {
@@ -63,7 +64,7 @@ export function paperSVG(a, COL) {
   // axis: every 0.2 °C only, 37.0 bold
   for (let k = 0; k <= steps; k++) {
     const t = tmax - k * 0.05;
-    if (on(t, 0.2)) L += `<div class="ptick${Math.abs(t - 37) < 1e-6 ? ' b' : ''}" style="top:${px(ty(t) - 7)}">${t.toFixed(1)}</div>`;
+    if (on(t, 0.2)) L += `<div class="ptick${Math.abs(t - 37) < 1e-6 ? ' b' : ''}" style="top:${px(Math.max(R.temp.y + 1, Math.min(R.temp.y + TH - 15, ty(t) - 7)))}">${t.toFixed(1)}</div>`;
   }
   L += '</div>';
 
