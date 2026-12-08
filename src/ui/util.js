@@ -19,3 +19,6 @@ export function setPath(obj, path, v) {
   if (v === '' || v == null) delete o[last];
   else o[last] = v;
 }
+
+/** True on a wide screen (1024px and up): sidebar, desktop screens, side drawers. */
+export const desk = () => matchMedia('(min-width: 1024px)').matches;

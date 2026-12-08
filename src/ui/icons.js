@@ -21,4 +21,7 @@ export const IC = {
   sym: P('M13 3L5 14h6l-1 7 8-11h-6z'),
   peak: P('M5 21V4h11l-2 4 2 4H5'),
   notes: P('M5 4h14v16H5zM8 9h8M8 13h8M8 17h5'),
+  logo: P('M3 15l4-1 3 2 3-2 3-7 5-1'),
+  plus: P('M12 5v14M5 12h14'),
+  print: P('M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z'),
 };

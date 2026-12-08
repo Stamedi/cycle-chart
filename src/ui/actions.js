@@ -6,7 +6,7 @@ import { parseBackup, summarize, exportFile } from '../data/backup.js';
 import { SNOOZE_MS } from '../logic/notices.js';
 import { renameSymptom, recolourSymptom, setSymptomHidden, moveSymptom } from '../data/symptoms.js';
 import { ctx, U, E, A, cdOf, cycleIndexFor, edit, setField, save, saveUI } from './ctx.js';
-import { $, getPath, setPath } from './util.js';
+import { $, getPath, setPath, desk } from './util.js';
 import { ask, toast } from './dialogs.js';
 import { render, go } from './render.js';
 
@@ -27,6 +27,34 @@ export const ACT = {
   },
   tab: (v) => go(v),
   sel(v) { U.sel = v; render(); },
+  // desktop: previous / next day on Today (never past today)
+  dstep(v) { const d = add(U.sel, +v); if (d > today()) return; U.sel = d; render(); },
+  // keyboard ← / →: previous / next day on the current tab (never past today)
+  kstep(v) {
+    const T0 = today();
+    if (U.tab === 'today') return ACT.dstep(v);
+    if (U.tab === 'chart') {
+      const d = add(U.csel || T0, +v); if (d > T0) return;
+      const k = cycleIndexFor(d); if (k < 0) return;
+      U.ci = k; U.csel = d; return render();
+    }
+    if (U.tab === 'cal') {
+      const d = add(U.cs || T0, +v); if (d > T0) return;
+      U.cs = d; U.cy = +d.slice(0, 4); U.cm = d.slice(0, 7);
+      if (U.cz === 'chart') { const k = cycleIndexFor(d); if (k >= 0 && k !== U.ci) { U.ci = k; U.pkey = null; } }
+      render();
+    }
+  },
+  // keyboard T: jump to today on the current tab
+  ktoday() {
+    const T0 = today();
+    if (U.tab === 'today') return ACT.sel(T0);
+    if (U.tab === 'chart') { U.ci = ctx.S.cycles.length - 1; U.csel = T0; return render(); }
+    if (U.tab === 'cal') ACT.caltoday();
+  },
+  dzoom(v) { U.dcol = Math.max(14, Math.min(56, U.dcol + +v * 4)); saveUI(); render(); },
+  print() { window.print(); },
+  logtoday() { U.sel = today(); U.sheet = null; go('today'); scrollTo(0, 0); },
   open(v) { U.sheet = v; U.exNew = false; U.exDirty = false; U.sexI = 0; U.symF = null; render(); },
   close() {
     if (U.sheet === 'ex' && U.exDirty) return ACT.exAdd(null, null, true);
@@ -157,7 +185,12 @@ export const ACT = {
   cmode(v) { U.cmode = v; saveUI(); render(); },
   csel(v) { U.csel = v; render(); },
   cedit() { U.sel = U.csel > today() ? today() : U.csel; go('today'); },
-  pday(v) { if (v > today()) return toast('That day is still ahead'); U.sel = v; U.rot = false; go('today'); },
+  pday(v) {
+    if (v > today()) return toast('That day is still ahead');
+    // desktop: a click selects the day for the panel below the chart; the Edit button opens it
+    if (desk() && !U.rot) { if (U.tab === 'cal') U.cs = v; else U.csel = v; return render(); }
+    U.sel = v; U.rot = false; go('today');
+  },
   prange(v) { U.prange = v; saveUI(); render(); },
   ptoday() {
     const k = cycleIndexFor(today());

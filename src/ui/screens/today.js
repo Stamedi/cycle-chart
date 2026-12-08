@@ -2,7 +2,8 @@ import { today, add, diff, dow, fmt, nice } from '../../logic/dates.js';
 import { cycleStats, phase, validTemp } from '../../logic/cycle.js';
 import { LBL } from '../../data/schema.js';
 import { ctx, U, E, A, cycleIndexFor, cdOf, symLabel, tagLabel, hadSex, realPeriod } from '../ctx.js';
-import { esc } from '../util.js';
+import { esc, desk } from '../util.js';
+import { statRows } from './chart.js';
 import { svgI, IC } from '../icons.js';
 import { spark } from '../components/spark.js';
 import { backupDue, showInstallCard } from '../../logic/notices.js';
@@ -133,6 +134,16 @@ export function vToday() {
     ? `<div class="card notice"><h2 class="sect" style="font-size:16px">Time for a backup</h2>
       <p class="hint" style="margin:6px 0 12px">${ctx.S.settings.lastBackupAt ? 'Your last backup is more than a month old.' : 'You haven\'t saved a backup yet.'} Your chart lives only on this phone, so keep a copy somewhere safe.</p>
       <div class="row" style="gap:8px"><button class="btn sm pri" data-act="exp">Export now</button><button class="btn sm" data-act="backupLater">Later</button></div></div>` : '';
+
+  if (desk()) {
+    const tempD = temp.replace(spark(d, a && a.coverline), `<div class="dspark"><div class="hint">Last 14 days</div>${spark(d, a && a.coverline, 14, 360)}</div>`);
+    return `<div class="dhead"><div><h1 class="disp">${fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })}</h1><div class="sub">${a ? 'Cycle ' + (k + 1) + ' · day ' + (dk + 1) : 'Before your first charted cycle'}</div></div>
+      <div class="row"><button class="btn sm" data-act="dstep" data-arg="-1">‹ Previous day</button>${d < T0 ? `<button class="btn sm" data-act="dstep" data-arg="1">Next day ›</button><button class="btn sm" data-act="sel" data-arg="${T0}">Today</button>` : ''}<button class="btn sm pri" data-act="tab" data-arg="chart">Open chart</button></div></div>
+      ${backup}
+      <div class="dcols"><div class="dmain">${tempD}
+        <div class="card"><div class="between" style="margin-bottom:14px"><h2 class="sect">${d === T0 ? 'Log today' : 'Log ' + nice(d)}</h2><span class="hint">${logged} of 8 logged · click a tile to edit</span></div><div class="tiles dtiles">${tiles}</div></div></div>
+      <div class="dside">${cyc}${a ? `<div class="card" style="padding:16px 20px 8px"><h2 class="sect" style="margin-bottom:4px">This cycle</h2>${statRows(a)}<p class="hint" style="margin:8px 0">TCOYF rules as a helper; your own reading comes first.</p></div>` : ''}</div></div>`;
+  }
 
   return `${install}<div class="hdr"><h1 class="disp">${fmt(d, { month: 'long' })}</h1><button class="round" data-act="tab" data-arg="cal" aria-label="Open calendar">${svgI(IC.calSm, '#2A1630', 22)}</button></div>
   <div class="week">${strip}</div>${cyc}${temp}

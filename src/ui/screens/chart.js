@@ -5,12 +5,15 @@ import { svgI, IC } from '../icons.js';
 import { curveDays, curveSVG, marksSVG, symSVG, FLC } from '../components/curve.js';
 import { paperSVG } from '../components/paper.js';
 import { fitCol } from '../gestures.js';
+import { desk } from '../util.js';
+import { dayDetail } from './calendar.js';
 import { onboarding } from './today.js';
 
 export function vChart() {
   if (!ctx.S.cycles.length) return onboarding();
   if (U.ci == null || U.ci < 0 || U.ci >= ctx.S.cycles.length) U.ci = ctx.S.cycles.length - 1;
   const a = A(U.ci), T0 = today(), cdT = a.next ? null : diff(a.start, T0) + 1, endD = a.next ? add(a.next, -1) : T0, st = cycleStats(ctx.S.cycles);
+  if (desk()) return deskChart(a, cdT, endD);
   let h = `<div class="hdr"><button class="round" data-act="cnav" data-arg="-1" aria-label="Previous cycle" ${U.ci === 0 ? 'disabled' : ''}>${svgI(IC.left, '#2A1630', 20)}</button>
     <div style="text-align:center"><h1 class="disp" style="font-size:24px">Cycle ${U.ci + 1}</h1><div class="sub">${short(a.start)} – ${short(endD)} · ${a.len ? a.len + ' days' : 'day ' + cdT}</div></div>
     <button class="round" data-act="cnav" data-arg="1" aria-label="Next cycle" ${U.ci === ctx.S.cycles.length - 1 ? 'disabled' : ''}>${svgI(IC.right, '#2A1630', 20)}</button></div>
@@ -41,16 +44,7 @@ export function vChart() {
   } else {
     h += paperCard(a, W);
   }
-  const fe = a.fertEnd != null
-    ? ['CD ' + (a.fertEnd + 1) + ', evening', fertEndReason(a)]
-    : ['Waiting', 'for the ' + fertEndWaiting(a)];
-  h += `<div class="card" style="padding:6px 18px">
-    <div class="stat"><span class="k">Peak day</span><span class="v">${a.peak != null ? 'CD ' + (a.peak + 1) + `<small>${nice(add(a.start, a.peak))}</small>` : '–'}</span></div>
-    <div class="stat"><span class="k">Temperature shift</span><span class="v">${a.shift ? 'CD ' + (a.shift.first + 1) + `<small>confirmed CD ${a.shift.confirm + 1}</small>` : '–'}</span></div>
-    <div class="stat"><span class="k">Coverline</span><span class="v">${a.coverline != null ? a.coverline.toFixed(2) + ' °C' : '–'}</span></div>
-    <div class="stat"><span class="k">Fertile phase ended</span><span class="v">${fe[0]}<small>${fe[1]}</small></span></div>
-    <div class="stat"><span class="k">Luteal phase</span><span class="v">${a.luteal != null ? a.luteal + ' days' : a.shift ? Math.min(diff(a.start, T0), a.days.length - 1) - a.shift.first + 1 + ' days so far' : '–'}</span></div>
-    <div class="stat"><span class="k">Cycle length</span><span class="v">${a.len ? a.len + ' days' : cdT + ' days so far'}<small>${st ? 'last ' + st.n + ': ' + st.short + '–' + st.long : 'no finished cycles yet'}</small></span></div>
+  h += `<div class="card" style="padding:6px 18px">${statRows(a)}
     <p class="hint" style="margin:6px 0 10px">Calculations follow the TCOYF rules as a helper. Your own reading of the chart comes first.</p></div>`;
   return h;
 }
@@ -79,4 +73,72 @@ export function rotHTML() {
     <h2 class="disp">Cycle ${U.ci + 1} · whole cycle<small>${short(a.start)} – ${short(endD)}${a.peak != null ? ' · peak CD ' + (a.peak + 1) : ''}${a.shift ? ' · shift CD ' + (a.shift.first + 1) : ''}${a.coverline != null ? ' · coverline ' + a.coverline.toFixed(2) : ''}</small></h2>
     <button class="round sm" data-act="pzoom" data-arg="-1" aria-label="Zoom out">−</button><button class="round sm" data-act="pzoom" data-arg="1" aria-label="Zoom in">+</button></div>
     <div class="rb"><div class="chartwrap"><div class="labels">${L}</div><div>${s}</div></div></div>`;
+}
+
+/** The TCOYF results for cycle a as stat rows: peak, shift, coverline, fertile end, luteal, length. */
+export function statRows(a) {
+  const T0 = today(), cdT = a.next ? null : diff(a.start, T0) + 1, st = cycleStats(ctx.S.cycles);
+  const fe = a.fertEnd != null
+    ? ['CD ' + (a.fertEnd + 1) + ', evening', fertEndReason(a)]
+    : ['Waiting', 'for the ' + fertEndWaiting(a)];
+  return `<div class="stat"><span class="k">Peak day</span><span class="v">${a.peak != null ? 'CD ' + (a.peak + 1) + `<small>${nice(add(a.start, a.peak))}</small>` : '–'}</span></div>
+    <div class="stat"><span class="k">Temperature shift</span><span class="v">${a.shift ? 'CD ' + (a.shift.first + 1) + `<small>confirmed CD ${a.shift.confirm + 1}</small>` : '–'}</span></div>
+    <div class="stat"><span class="k">Coverline</span><span class="v">${a.coverline != null ? a.coverline.toFixed(2) + ' °C' : '–'}</span></div>
+    <div class="stat"><span class="k">Fertile phase ended</span><span class="v">${fe[0]}<small>${fe[1]}</small></span></div>
+    <div class="stat"><span class="k">Luteal phase</span><span class="v">${lutealText(a)}</span></div>
+    <div class="stat"><span class="k">Cycle length</span><span class="v">${a.len ? a.len + ' days' : cdT + ' days so far'}<small>${st ? 'last ' + st.n + ': ' + st.short + '–' + st.long : 'no finished cycles yet'}</small></span></div>`;
+}
+
+export function lutealText(a) {
+  const T0 = today();
+  return a.luteal != null ? a.luteal + ' days' : a.shift ? Math.min(diff(a.start, T0), a.days.length - 1) - a.shift.first + 1 + ' days so far' : '–';
+}
+
+/* ---------- desktop ---------- */
+
+function deskChart(a, cdT, endD) {
+  const T0 = today(), n = ctx.S.cycles.length;
+  if (!U.csel || U.csel < a.start || U.csel > (a.next ? add(a.next, -1) : T0)) U.csel = a.next ? a.start : T0;
+  const fe = a.fertEnd != null ? ['CD ' + (a.fertEnd + 1), 'evening · ' + fertEndReason(a)] : ['Waiting', 'for the ' + fertEndWaiting(a)];
+  const tile = (k, v, sm) => `<div class="stile"><span class="k">${k}</span><b>${v}</b>${sm ? `<small>${sm}</small>` : ''}</div>`;
+  let h = `<div class="dhead"><div><h1 class="disp">Cycle ${U.ci + 1}</h1><div class="sub">${short(a.start)} – ${short(endD)} · ${a.len ? a.len + ' days' : 'day ' + cdT + ', running'}</div></div>
+    <div class="row"><button class="btn sm" data-act="cnav" data-arg="-1" ${U.ci === 0 ? 'disabled' : ''}>‹ Previous cycle</button><button class="btn sm" data-act="cnav" data-arg="1" ${U.ci === n - 1 ? 'disabled' : ''}>Next cycle ›</button>
+    <div class="seg" style="width:220px">${['curve', 'paper'].map((v) => `<button class="${U.cmode === v ? 'on' : ''}" data-act="cmode" data-arg="${v}">${v === 'curve' ? 'Curve' : 'Paper chart'}</button>`).join('')}</div>
+    <button class="btn sm" data-act="print">${svgI(IC.print, '#2A1630', 18)} Print / PDF</button></div></div>
+    <div class="stiles">${tile('Peak day', a.peak != null ? 'CD ' + (a.peak + 1) : '–', a.peak != null ? nice(add(a.start, a.peak)) : 'not marked yet')}
+      ${tile('Temperature shift', a.shift ? 'CD ' + (a.shift.first + 1) : '–', a.shift ? 'confirmed CD ' + (a.shift.confirm + 1) : 'no shift yet')}
+      ${tile('Coverline', a.coverline != null ? a.coverline.toFixed(2) + ' °C' : '–', '')}
+      ${tile('Fertile phase ended', fe[0], fe[1])}
+      ${tile('Luteal phase', lutealText(a), '')}</div>`;
+  if (U.cmode === 'curve') {
+    const W = Math.min(1180, innerWidth - 232 - 80) - 2, days = curveDays(a);
+    h += `<div class="card" style="padding:14px 0 12px;display:flex;flex-direction:column;gap:8px">${curveSVG(a, days, W, U.csel)}${marksSVG(a, days, W)}
+      <div class="symtab"><h2 class="sect" style="font-size:13px">Symptoms & activity</h2>${symSVG(a, days, W - 32, U.csel)}</div></div>
+      <div class="dcols"><div class="dmain">${dayDetail(U.csel)}</div><div class="dside"></div></div>`;
+  } else h += deskPaper(a, U.csel);
+  return h;
+}
+
+/** Desktop paper chart: the whole cycle at U.dcol px per day (Ctrl/⌘ + scroll or − / + to zoom), then the selected day. */
+export function deskPaper(a, sel) {
+  U.pcol = U.dcol;
+  const { L, s } = paperSVG(a, U.dcol);
+  return `<div class="card" style="padding:12px 0 0;overflow:hidden">
+    <div class="between" style="padding:0 16px 10px"><span class="hint">Click a day to see it below · Ctrl/⌘ + scroll to zoom</span>
+    <div class="row" style="gap:6px"><button class="round sm" data-act="dzoom" data-arg="-1" aria-label="Zoom out">−</button><button class="round sm" data-act="dzoom" data-arg="1" aria-label="Zoom in">+</button></div></div>
+    <div class="chartwrap"><div class="labels">${L}</div><div class="pscroll">${s}</div></div></div>
+    <div class="legend"><span>♥ intercourse (grey = protected)</span><span>St Cr EW = sticky, creamy, eggwhite</span><span>D St M W L = sensation</span><span><span class="sw" style="background:#2E7D32"></span>end of fertile phase</span></div>
+    ${sel ? dayDetail(sel) : ''}`;
+}
+
+/** Print view: one cycle's paper chart sized to fit one landscape A4 page. */
+export function printHTML() {
+  if (!ctx.S.cycles.length) return '';
+  const k = U.ci != null && U.ci >= 0 ? U.ci : ctx.S.cycles.length - 1, a = A(k), T0 = today();
+  const endD = a.next ? add(a.next, -1) : T0, n = a.days.length;
+  const col = Math.max(8, Math.min(28, Math.floor((1040 - 100) / n)));
+  const { L, s } = paperSVG(a, col), H = +(/height="([\d.]+)"/.exec(L) || [0, 600])[1];
+  const zoom = Math.min(1, 1040 / (100 + n * col), 680 / (H + 44));
+  return `<div style="zoom:${zoom.toFixed(3)}"><h1>Cycle ${k + 1} · ${short(a.start)} – ${short(endD)}${a.len ? ' · ' + a.len + ' days' : ''}<small>${[a.peak != null && 'Peak CD ' + (a.peak + 1), a.shift && 'Shift CD ' + (a.shift.first + 1), a.coverline != null && 'Coverline ' + a.coverline.toFixed(2) + ' °C', a.fertEnd != null && 'Fertile phase ended evening of CD ' + (a.fertEnd + 1)].filter(Boolean).join(' · ')}</small></h1>
+    <div class="chartwrap"><div class="labels">${L}</div><div>${s}</div></div></div>`;
 }

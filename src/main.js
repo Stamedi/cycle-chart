@@ -14,7 +14,9 @@ import { ctx, U, E, setField, save } from './ui/ctx.js';
 import { ACT, importFile } from './ui/actions.js';
 import { render } from './ui/render.js';
 import { toast } from './ui/dialogs.js';
-import { $ } from './ui/util.js';
+import { $, desk } from './ui/util.js';
+import { printHTML } from './ui/screens/chart.js';
+import { add } from './logic/dates.js';
 import { addLabel as exAddLabel } from './ui/sheets/exercise.js';
 import { zoomStep, pinchDir, swipeDir } from './ui/gestures.js';
 
@@ -94,7 +96,14 @@ document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape') {
     if (U.sheet) ACT.close();
     else if (U.rot) { U.rot = false; render(); }
+    return;
   }
+  // ← / → previous / next day, T today; ignored while typing, in a dialog or a sheet
+  const t = ev.target;
+  if (ev.metaKey || ev.ctrlKey || ev.altKey || U.sheet || $('ask').classList.contains('open')) return;
+  if (t.closest && t.closest('input, textarea, select, [contenteditable]')) return;
+  if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { ev.preventDefault(); ACT.kstep(ev.key === 'ArrowLeft' ? -1 : 1); }
+  else if (ev.key === 't' || ev.key === 'T') ACT.ktoday();
 });
 
 /* swipe a sheet down to close it (only when its content is scrolled to the top) */
@@ -158,6 +167,27 @@ document.addEventListener('keydown', (ev) => {
   // Safari's own pinch-to-zoom gesture
   document.addEventListener('gesturestart', (ev) => { if (U.tab === 'cal') ev.preventDefault(); });
 }
+
+/* desktop: Ctrl/⌘ + scroll (or a trackpad pinch) over the paper chart zooms its day columns */
+document.addEventListener('wheel', (ev) => {
+  if (!(ev.ctrlKey || ev.metaKey) || !desk() || !ev.target.closest('#main .chartwrap')) return;
+  ev.preventDefault();
+  const v = ev.deltaY < 0 ? 1 : -1, c = Math.max(14, Math.min(56, U.dcol + v * 2));
+  if (c !== U.dcol) { U.dcol = c; render(); }
+}, { passive: false });
+
+/* desktop: double-click a calendar day to edit it */
+document.addEventListener('dblclick', (ev) => {
+  const t = ev.target.closest('[data-dbl]');
+  if (t && ACT[t.dataset.dbl]) ACT[t.dataset.dbl](t.dataset.arg);
+});
+
+/* print / PDF: one cycle's paper chart on one landscape A4 page */
+addEventListener('beforeprint', () => { $('print').innerHTML = printHTML(); });
+addEventListener('afterprint', () => { $('print').innerHTML = ''; });
+
+/* switching between the phone and desktop layouts (window resized past 1024px) redraws the screen */
+matchMedia('(min-width: 1024px)').addEventListener('change', () => { if (ctx.S) render(); });
 
 /* landscape: open the paper chart full-screen when the phone is turned */
 const landscape = () => innerWidth > innerHeight && innerHeight < 520;

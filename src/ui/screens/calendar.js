@@ -2,10 +2,10 @@ import { today, add, diff, dow, fmt, nice, short, monthName, daysIn, monday } fr
 import { LBL } from '../../data/schema.js';
 import { ctx, U, E, A, cycleIndexFor, cdOf, symLabel, symptomsOf, hadSex, unprotected, realPeriod, anyPeriod, tagLabel } from '../ctx.js';
 import { FLC } from '../components/curve.js';
-import { esc } from '../util.js';
+import { esc, desk } from '../util.js';
 import { svgI, IC } from '../icons.js';
 import { onboarding } from './today.js';
-import { paperCard } from './chart.js';
+import { paperCard, deskPaper } from './chart.js';
 
 const PER_OP = { spotting: 0.35, light: 0.55, medium: 0.8, heavy: 1 };
 const HEART = 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z';
@@ -62,12 +62,17 @@ export function vCal() {
     title = `Cycle ${U.ci + 1} chart`;
     sub = `${short(a.start)} – ${short(a.next ? add(a.next, -1) : T0)} · paper view`;
   }
-  sub += (sub ? ' · ' : '') + 'pinch to zoom';
+  if (!desk()) sub += (sub ? ' · ' : '') + 'pinch to zoom';
+  else if (z === 'month') sub += (sub ? ' · ' : '') + 'click a day to see it, double-click to edit';
   let h = `<div class="hdr calhdr"><div style="min-width:0"><h1 class="disp">${title}</h1><div class="sub">${sub}</div></div>
     <div class="row"><button class="round sm" data-act="calnav" data-arg="-1" aria-label="Previous">${svgI(IC.left, '#2A1630', 20)}</button><button class="round sm" data-act="calnav" data-arg="1" aria-label="Next">${svgI(IC.right, '#2A1630', 20)}</button><button class="chipbtn" data-act="caltoday">Today</button></div></div>
     <div class="seg" role="tablist" aria-label="Zoom level">${[['year', 'Year'], ['month', 'Month'], ['week', 'Week'], ['chart', 'Chart']].map(([v, l]) => `<button class="${z === v ? 'on' : ''}" data-act="calz" data-arg="${v}">${l}</button>`).join('')}</div>`;
 
-  if (z === 'chart') {
+  if (z === 'chart' && desk()) {
+    h += deskPaper(A(U.ci), U.cs);
+  } else if (z === 'month' && desk()) {
+    h += deskMonth(T0);
+  } else if (z === 'chart') {
     h += paperCard(A(U.ci), Math.min(innerWidth, 560) - 32);
   } else if (z === 'year') {
     h += `<div class="ygrid">${[...Array(12)].map((_, m) => {
@@ -113,7 +118,7 @@ export function vCal() {
   return h;
 }
 
-function dayDetail(x) {
+export function dayDetail(x) {
   const e = E(x), c = cdOf(x), T0 = today(), l = e.exercise || [], cx = e.cervix || {};
   const f = (k, v) => `<span><span class="k">${k}</span> <b>${v || '—'}</b></span>`;
   const sex = (e.intimacy || []).map((q) => LBL.intimacy[q.type] || 'Yes').join(', ');
@@ -132,4 +137,36 @@ function dayDetail(x) {
     ${tags ? `<div class="hint">${esc(tags)}</div>` : ''}
     ${e.notes ? `<div class="hint">“${esc(e.notes)}”</div>` : ''}
     ${x <= T0 ? `<button class="btn block soft" data-act="editday" data-arg="${x}">Edit this day</button>` : ''}</div>`;
+}
+
+/** Labelled tags for a desktop month cell, most important first. */
+function tags(e) {
+  const t = [];
+  if (anyPeriod(e.period)) t.push(['per', LBL.period[e.period]]);
+  if (e.peak) t.push(['pk', 'Peak']);
+  else if (e.fertile) t.push(['fer', 'Fertile']);
+  if (e.fluid && e.fluid !== 'dry') t.push(['fl', LBL.fluid[e.fluid]]);
+  if (hadSex(e)) t.push([unprotected(e) ? 'sex' : 'sexp', '♥ ' + (unprotected(e) ? 'Unprotected' : 'Protected')]);
+  (e.exercise || []).forEach((q) => t.push(['ex', q.activity]));
+  symptomsOf(e).forEach((id) => t.push(['sym', symLabel(id)]));
+  return t;
+}
+
+/** Desktop month: big cells (temp plus up to three tags) and the selected day on the right. */
+function deskMonth(T0) {
+  const off = (dow(U.cm + '-01') + 6) % 7, dn = daysIn(U.cm);
+  let g = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((x) => `<div class="dw">${x}</div>`).join('');
+  for (let i = 0; i < off; i++) g += '<div class="mc out"></div>';
+  for (let dd = 1; dd <= dn; dd++) {
+    const x = U.cm + '-' + String(dd).padStart(2, '0'), e = E(x), c = cdOf(x), tg = tags(e);
+    const cls = [x > T0 ? 'fut' : realPeriod(e.period) ? 'per' : e.fertile ? 'fer' : '', x === T0 ? 'today' : '', x === U.cs ? 'on' : '', e.peak ? 'pkd' : ''].join(' ');
+    g += `<button class="mc ${cls}" data-act="calsel" data-arg="${x}" ${x <= T0 ? `data-dbl="editday"` : ''} aria-label="${nice(x)}${c ? ', cycle day ' + c : ''}${e.peak ? ', peak day' : ''}">
+      <span class="top"><span class="n">${dd}</span><span class="cd ${e.peak ? 'pk' : ''}">${c ? 'CD ' + c : ''}</span></span>
+      <span class="t ${isHigh(x, e) ? 'hi' : ''}">${e.temp != null ? e.temp.toFixed(2) + (e.tempDisturbed ? ' ·d' : '') : ''}</span>
+      <span class="tags">${tg.slice(0, 3).map(([k, l]) => `<i class="tg ${k}">${esc(l)}</i>`).join('')}${tg.length > 3 ? `<i class="tg more">+${tg.length - 3}</i>` : ''}</span></button>`;
+  }
+  const sel = U.cs.slice(0, 7) === U.cm ? dayDetail(U.cs) : '<div class="card hint">Click a day to see it here.</div>';
+  return `<div class="dcols"><div class="dmain"><div class="mgrid dmgrid">${g}</div>
+    <div class="legend"><span><span class="sw" style="background:#FBE3E3"></span>Period</span><span><span class="sw" style="background:var(--fertL)"></span>Fertile (your marks)</span><span style="color:var(--acc);font-weight:600">36.95 = high temp</span><span>·d = disturbed</span></div></div>
+    <div class="dside dsticky">${sel}</div></div>`;
 }

@@ -1,6 +1,7 @@
 import { today, diff } from '../logic/dates.js';
 import { ctx, U, A, cycleIndexFor } from './ctx.js';
-import { $ } from './util.js';
+import { $, desk } from './util.js';
+import { phase } from '../logic/cycle.js';
 import { svgI, IC } from './icons.js';
 import { vToday } from './screens/today.js';
 import { vChart, rotHTML } from './screens/chart.js';
@@ -14,6 +15,7 @@ const VIEWS = { today: vToday, chart: vChart, cal: vCal, set: vSet };
 export function render() {
   const old = document.querySelector('#main .pscroll'), sl = old ? old.scrollLeft : null;
   $('main').innerHTML = VIEWS[U.tab]();
+  $('side').innerHTML = desk() ? sideHTML() : '';
   $('tabs').innerHTML = TABS.map(([v, l]) => `<button class="${U.tab === v ? 'on' : ''}" data-act="tab" data-arg="${v}" ${U.tab === v ? 'aria-current="page"' : ''}>${svgI(IC[v], 'currentColor', 24)}${l}</button>`).join('');
 
   if (U.sheet && ctx.S.cycles.length) {
@@ -59,4 +61,18 @@ export function go(tab) {
   if (tab === 'chart') { const k = cycleIndexFor(U.sel); U.ci = k >= 0 ? k : ctx.S.cycles.length - 1; }
   render();
   scrollTo(0, 0);
+}
+
+/** Desktop sidebar: logo, the four screens, Log today, and where she is in the cycle. */
+function sideHTML() {
+  const T0 = today(), k = ctx.S.cycles.length ? cycleIndexFor(T0) : -1;
+  let info = '';
+  if (k >= 0) {
+    const a = A(k), dk = diff(a.start, T0);
+    info = `<span class="hint">Cycle ${k + 1} · day ${dk + 1}</span><b>${phase(a, dk)[0]}</b>`;
+  }
+  return `<div class="brand"><span class="logo">${svgI(IC.logo, '#fff', 20)}</span><span class="disp">Cycle Chart</span></div>
+    <nav aria-label="Main">${TABS.map(([v, l]) => `<button class="${U.tab === v ? 'on' : ''}" data-act="tab" data-arg="${v}" ${U.tab === v ? 'aria-current="page"' : ''}>${svgI(IC[v], U.tab === v ? '#C2185B' : '#6B5870', 20)}${l}</button>`).join('')}</nav>
+    ${ctx.S.cycles.length ? `<button class="btn pri block" data-act="logtoday">${svgI(IC.plus, '#fff', 18)}Log today</button>` : ''}
+    <div class="sidecard">${info}<button class="linkbtn" data-act="exp">Export backup</button></div>`;
 }

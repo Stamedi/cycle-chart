@@ -15,10 +15,12 @@
 <meta name="description" content="A personal fertility-awareness chart: waking temperature, period, cervical fluid, cervix, intimacy, exercise, symptoms and notes, with a temperature curve, paper-style chart and calendar. Data stays on the device.">
 </head>
 <body>
+<aside class="side" id="side" aria-label="Sidebar"></aside>
 <main id="main"></main>
 <nav class="tabs" id="tabs" aria-label="Main"></nav>
 <div class="sheet" id="sheet"><div class="panel" id="panel" role="dialog" aria-modal="true"></div></div>
 <div class="rot" id="rot"><div class="inner" id="rotInner"></div></div>
+<div id="print" aria-hidden="true"></div>
 <div id="toast" role="status"></div>
 <div id="upd" role="status" hidden><span>New version</span><button class="btn sm pri" id="updGo">Reload</button></div>
 <div class="ask" id="ask"><div><p id="askMsg"></p><div class="row" style="justify-content:flex-end"><button class="btn sm" id="askNo">Cancel</button><button class="btn sm pri" id="askYes">OK</button></div></div></div>

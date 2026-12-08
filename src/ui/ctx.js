@@ -15,7 +15,7 @@ export const U = {
   ci: null, cmode: 'curve', csel: null, col: 30, prange: '2w', pcol: 24, rotCol: null, rotFit: null, rot: false, rotAuto: false, pkey: null,
   cz: 'month', cy: +T0.slice(0, 4), cm: T0.slice(0, 7), cs: T0,
   ex: { activity: 'Zumba', minutes: 30, intensity: 'moderate' }, exNew: false, exDirty: false, sexI: 0, symF: null, symEdit: null,
-  lastToday: T0,
+  lastToday: T0, dcol: 28,
 };
 
 const UI_KEY = 'cyclechart.ui';
@@ -25,11 +25,12 @@ try {
   if (p.cz) U.cz = p.cz;
   if (p.col) U.col = p.col;
   if (p.prange) U.prange = p.prange;
+  if (p.dcol) U.dcol = p.dcol;
   U.installDismissed = !!p.installDismissed;
   U.backupSnooze = p.backupSnooze || 0;
 } catch { /* ignore */ }
 export const saveUI = () => {
-  try { localStorage.setItem(UI_KEY, JSON.stringify({ cmode: U.cmode, cz: U.cz, col: U.col, prange: U.prange, installDismissed: U.installDismissed, backupSnooze: U.backupSnooze })); } catch { /* ignore */ }
+  try { localStorage.setItem(UI_KEY, JSON.stringify({ cmode: U.cmode, cz: U.cz, col: U.col, prange: U.prange, dcol: U.dcol, installDismissed: U.installDismissed, backupSnooze: U.backupSnooze })); } catch { /* ignore */ }
 };
 
 /* ---------- reads ---------- */
