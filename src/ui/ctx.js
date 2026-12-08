@@ -3,6 +3,7 @@
 import { analyze, cycleIndexFor as cif, cycleDay, validTemp } from '../logic/cycle.js';
 import { today } from '../logic/dates.js';
 import { saveState } from '../data/store.js';
+import { DEMO } from '../data/demo.js';
 import { cleanDay, clone, isUnprotected } from '../data/schema.js';
 import { setPath } from './util.js';
 import { toast } from './dialogs.js';
@@ -19,7 +20,8 @@ export const U = {
   lastToday: T0, dcol: 28,
 };
 
-const UI_KEY = 'cyclechart.ui';
+// the demo (?demo) keeps its own screen preferences too
+const UI_KEY = DEMO ? 'cyclechart.ui.demo' : 'cyclechart.ui';
 try {
   const p = JSON.parse(localStorage.getItem(UI_KEY) || '{}');
   if (p.cz) U.cz = p.cz;

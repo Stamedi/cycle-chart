@@ -4,10 +4,13 @@
 import { get, set, createStore } from 'idb-keyval';
 import { defaultState, normalize } from './schema.js';
 import { migrateV1, isV1 } from './migrate.js';
+import { DEMO, sampleState } from './demo.js';
 
 export const V1_KEY = 'cyclechart.v1';
 export const V2_LS_KEY = 'cyclechart.v2';
-const STATE_KEY = 'state';
+// sample-data mode (?demo) keeps its data under its own keys: the real chart is never read or written
+const STATE_KEY = DEMO ? 'demo-state' : 'state';
+const LS_KEY = DEMO ? 'cyclechart.demo' : V2_LS_KEY;
 
 let idb = null;
 let useIDB = true;
@@ -34,8 +37,13 @@ export async function loadState() {
   } catch {
     useIDB = false;
   }
-  const v2 = readLS(V2_LS_KEY);
+  const v2 = readLS(LS_KEY);
   if (v2 && v2.days) return { state: normalize(v2), source: 'ls' };
+  if (DEMO) {
+    const state = sampleState();
+    await saveState(state);
+    return { state, source: 'demo' };
+  }
   const v1 = readLS(V1_KEY);
   if (isV1(v1)) {
     const state = migrateV1(v1);
@@ -55,12 +63,13 @@ export function saveState(state) {
     if (useIDB) {
       try { await set(STATE_KEY, snapshot, store()); return true; } catch { useIDB = false; }
     }
-    try { localStorage.setItem(V2_LS_KEY, JSON.stringify(snapshot)); return true; } catch { return false; }
+    try { localStorage.setItem(LS_KEY, JSON.stringify(snapshot)); return true; } catch { return false; }
   });
   return queue;
 }
 
 /** Ask the browser not to evict our data. */
 export function requestPersist() {
+  if (DEMO) return;
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch { /* ignore */ }
 }

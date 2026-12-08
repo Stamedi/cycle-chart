@@ -1,6 +1,7 @@
 // Everything a tap can do. Buttons carry data-act="<name>" and data-arg.
 import { today, nice, add } from '../logic/dates.js';
 import { stepTemp } from '../logic/temp.js';
+import { sampleState } from '../data/demo.js';
 import { otherPeak, suggestNewCycle } from '../logic/rules.js';
 import { defaultState, SYMPTOM_COLORS } from '../data/schema.js';
 import { parseBackup, summarize, exportFile } from '../data/backup.js';
@@ -282,6 +283,15 @@ export const ACT = {
     if (r === 'shared' || r === 'downloaded') { ctx.S.settings.lastBackupAt = new Date().toISOString(); save(); render(); toast('Backup exported'); }
   },
   // two confirmations: the first points to a backup, the second says what is lost
+  /* sample-data mode (?demo) */
+  async demoReset() {
+    if (!(await ask('Start over with fresh sample data? Your changes in the sample are lost; your own chart is not touched.', 'Start over'))) return;
+    ctx.S = sampleState(); save();
+    Object.assign(U, { ci: null, csel: null, sel: today(), cs: today(), cm: today().slice(0, 7), sheet: null });
+    go('today'); toast('Fresh sample data');
+  },
+  demoExit() { location.href = location.pathname; },
+
   async wipe() {
     const n = Object.keys(ctx.S.days).length;
     if (!(await ask('Delete all chart data on this phone? Export a backup first if you might want it back.', 'Continue'))) return;

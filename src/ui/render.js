@@ -9,13 +9,19 @@ import { vCal } from './screens/calendar.js';
 import { vSet } from './screens/settings.js';
 import { sheetHTML } from './sheets/shell.js';
 import { paintAll } from './scrub.js';
+import { DEMO } from '../data/demo.js';
+
+// sample-data mode: always say so, with a way back to the real chart
+const DEMO_BAR = `<div class="demobar" role="status"><span><b>Sample data</b> · made-up cycles; your own chart is not touched</span>
+  <span class="row" style="gap:6px;flex:none"><button class="pill sm" data-act="demoReset">Reset</button><button class="pill sm dark on" data-act="demoExit">Exit</button></span></div>`;
+if (DEMO) document.title = 'Cycle Chart · sample data';
 
 const TABS = [['today', 'Today'], ['chart', 'Chart'], ['cal', 'Calendar'], ['set', 'Settings']];
 const VIEWS = { today: vToday, chart: vChart, cal: vCal, set: vSet };
 
 export function render() {
   const old = document.querySelector('#main .pscroll'), sl = old ? old.scrollLeft : null;
-  $('main').innerHTML = VIEWS[U.tab]();
+  $('main').innerHTML = (DEMO ? DEMO_BAR : '') + VIEWS[U.tab]();
   paintAll(); // the Curve view's selected day
   $('side').innerHTML = desk() ? sideHTML() : '';
   $('tabs').innerHTML = TABS.map(([v, l]) => `<button class="${U.tab === v ? 'on' : ''}" data-act="tab" data-arg="${v}" ${U.tab === v ? 'aria-current="page"' : ''}>${svgI(IC[v], 'currentColor', 24)}${l}</button>`).join('');
