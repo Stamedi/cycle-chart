@@ -18,6 +18,7 @@ import { $, desk, landscape } from './ui/util.js';
 import { printHTML } from './ui/screens/chart.js';
 import { initScrub } from './ui/scrub.js';
 import { add } from './logic/dates.js';
+import { roundTemp } from './logic/temp.js';
 import { addLabel as exAddLabel } from './ui/sheets/exercise.js';
 import { zoomStep, pinchDir, swipeDir } from './ui/gestures.js';
 
@@ -82,8 +83,11 @@ document.addEventListener('change', (ev) => {
       setField('temp', null);
       if (t.value.trim()) toast('Enter a temperature like 36.55');
     } else {
-      setField('temp', Math.round(v * 100) / 100);
+      // charted to the nearest 0.05 °C, as on the TCOYF Celsius chart
+      const r = roundTemp(v);
+      setField('temp', r);
       if (!E(U.sel).time) setField('time', ctx.S.settings.defaultTime);
+      if (Math.round(v * 100) !== Math.round(r * 100)) toast(`${v.toFixed(2)} rounded to ${r.toFixed(2)}\u00a0°C`);
     }
     render();
   } else if (t.id === 'time') setField('time', t.value);

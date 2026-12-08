@@ -1,5 +1,6 @@
 // Everything a tap can do. Buttons carry data-act="<name>" and data-arg.
 import { today, nice, add } from '../logic/dates.js';
+import { stepTemp } from '../logic/temp.js';
 import { otherPeak, suggestNewCycle } from '../logic/rules.js';
 import { defaultState, SYMPTOM_COLORS } from '../data/schema.js';
 import { parseBackup, summarize, exportFile } from '../data/backup.js';
@@ -65,7 +66,8 @@ export const ACT = {
   /* temperature */
   tstep(v) {
     const e = E(U.sel);
-    const t = Math.min(42, Math.max(34, Math.round(((e.temp != null ? e.temp : lastTemp()) + +v * 0.05) * 100) / 100));
+    // 0.05 °C steps that always land on the chart's 0.05 grid
+    const t = Math.min(42, Math.max(34, stepTemp(e.temp != null ? e.temp : lastTemp(), +v)));
     edit((day) => { day.temp = t; if (!day.time) day.time = ctx.S.settings.defaultTime; });
     render();
   },
