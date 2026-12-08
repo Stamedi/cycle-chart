@@ -1,6 +1,7 @@
 import { ctx, U } from '../ctx.js';
 import { esc } from '../util.js';
 import { SYMPTOM_COLORS } from '../../data/schema.js';
+import { DEMO } from '../../data/demo.js';
 
 /* global __APP_VERSION__ */
 const VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
@@ -33,6 +34,8 @@ export function vSet() {
     <div class="row" style="margin-top:8px"><input class="txt" id="newAct2" placeholder="e.g. Pilates" aria-label="New activity"><button class="btn sm" data-act="addAct">Add</button></div></div>
   <div class="card"><div class="lab">Backup <em>last: ${last}</em></div><p class="hint" style="margin:0 0 10px">Everything is saved only on this phone. Export a backup now and then, and keep it somewhere safe (Files, iCloud Drive or email to yourself).</p>
     <div class="row"><button class="btn sm" data-act="exp">Export backup</button><label class="btn sm" style="display:flex;align-items:center">Restore backup<input type="file" accept="application/json,.json" id="imp" hidden></label></div></div>
+  ${DEMO ? '' : `<div class="card"><div class="lab">Sample data</div><p class="hint" style="margin:0 0 10px">See how the app looks with three made-up cycles. The sample is kept apart, so your own chart is not touched. Exit from the banner at the top.</p>
+    <a class="btn sm" href="?demo" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit">Try with sample data</a></div>`}
   <div class="card"><div class="lab">About the TCOYF helper</div><p class="hint" style="margin:0 0 8px">The app follows the rules from <i>Taking Charge of Your Fertility</i> to help you read your chart. It suggests; it never marks a day safe or fertile by itself. You mark fertile days, and your own reading comes first.</p>
     <p class="hint" style="margin:0">Temperature shift: the first temp above the highest of the previous 6. Coverline: 0.05° above those 6. Confirmed on the 3rd high if it is at least 0.2° above them, otherwise on the 4th. The fertile phase ends on the evening of the later of that day and peak day + 3. Disturbed temps are left out.</p>
     <p class="hint" style="margin:10px 0 0">Cycle Chart ${esc(VERSION)} · no accounts, no tracking, nothing leaves this phone.</p></div>
